@@ -18,9 +18,9 @@
 
 | 工具 | 用途 | 最后更新 | 安装 |
 | --- | --- | --- | --- |
-| 违禁词检查助手（纯本地无限次） | 按 `Option+Shift+W` 或篡改猴菜单呼出：纯本地离线检测广告法极限词、医疗功效夸大词、虚假承诺词与平台引流词，支持整页高亮定位、文案粘贴检查与自定义词库 | 2026-11-29 | [安装](https://raw.githubusercontent.com/iamvicliu/Script/main/Tampermonkey/Banned-words-checker/Banned-words-checker.user.js) |
-| 网页图片批量下载器（Fatkun 轻量替代） | 按 `Option+Shift+I` 或篡改猴菜单呼出：提取当前网页全部图片与背景图，按宽高/格式筛选并一键批量下载 | 2026-11-29 | [安装](https://raw.githubusercontent.com/iamvicliu/Script/main/Tampermonkey/Batch-image-downloader/Batch-image-downloader.user.js) |
-| XPath & CSS 选择器定位助手 | 按 `Option+X` 或篡改猴菜单呼出：悬停高亮网页元素，一键提取并测试 XPath 与 CSS 选择器匹配数 | 2026-11-29 | [安装](https://raw.githubusercontent.com/iamvicliu/Script/main/Tampermonkey/XPath-CSS-selector-inspector/XPath-CSS-selector-inspector.user.js) |
+| 违禁词检查助手（纯本地无限次） | 按 `Option+Shift+W` 或篡改猴菜单呼出：纯本地检测广告法极限词、功效夸大词、权威承诺词与平台引流词，支持输入框无损扫描、一键缓存开源词库（按上游提交时间查更新）与自定义词库 | 2026-11-29 | [说明](Tampermonkey/Banned-words-checker/README.md) · [安装](https://raw.githubusercontent.com/iamvicliu/Script/main/Tampermonkey/Banned-words-checker/Banned-words-checker.user.js) |
+| 网页图片批量下载器（Fatkun 轻量替代） | 按 `Option+Shift+I` 或篡改猴菜单呼出：提取当前网页全部图片与背景图，按宽高/格式筛选并一键批量下载 | 2026-11-29 | [说明](Tampermonkey/Batch-image-downloader/README.md) · [安装](https://raw.githubusercontent.com/iamvicliu/Script/main/Tampermonkey/Batch-image-downloader/Batch-image-downloader.user.js) |
+| XPath & CSS 选择器定位助手 | 按 `Option+X` 或篡改猴菜单呼出：悬停高亮网页元素，一键提取并测试 XPath 与 CSS 选择器匹配数 | 2026-11-29 | [说明](Tampermonkey/XPath-CSS-selector-inspector/README.md) · [安装](https://raw.githubusercontent.com/iamvicliu/Script/main/Tampermonkey/XPath-CSS-selector-inspector/XPath-CSS-selector-inspector.user.js) |
 | GitHub 增强套件 (GitHub Enhancer) | Markdown 图片点击原地看大图、Releases 按系统筛选安装包并折叠长日志、公开/私有仓库一眼区分、屏蔽易误触单键快捷键（s / w），四项均可单独开关 | 2026-11-24 | [说明](Tampermonkey/GitHub-enhancer/README.md) · [安装](https://raw.githubusercontent.com/iamvicliu/Script/main/Tampermonkey/GitHub-enhancer/GitHub-enhancer.user.js) |
 | Discourse 论坛用户注册信息辅助 | 在 linux.do、idcflare.com 等 Discourse 论坛帖子页展示用户名旁注册天数、发帖数、回帖数与信任级别（自动查楼主、楼下按需点查、支持一键批量查看） | 2026-11-24 | [说明](Tampermonkey/Discourse-user-info-helper/README.md) · [安装](https://raw.githubusercontent.com/iamvicliu/Script/main/Tampermonkey/Discourse-user-info-helper/Discourse-user-info-helper.user.js) |
 | 网页隐私打码助手 (IP / 邮箱 / 手机 / 选中打码) | 截图或录屏前自动给网页中的 IP、邮箱、手机号打码，支持点小眼睛查看/还原原文、手动选中任意文字打码、按站点暂停与复制局部脱敏 | 2026-11-24 | [说明](Tampermonkey/Page-privacy-mask/README.md) · [安装](https://raw.githubusercontent.com/iamvicliu/Script/main/Tampermonkey/Page-privacy-mask/Page-privacy-mask.user.js) |
@@ -56,8 +56,8 @@
 
 | 扩展 | 用途 | 最后更新 | 目录 |
 | --- | --- | --- | --- |
-| 扩展管理器 - 极简筛选与分组 | 一键筛选开启中/已关闭/本地开发扩展，支持实时搜索、置顶收藏、场景分组跨设备云同步（`chrome.storage.sync`）与批量开关/安全卸载 | 2026-11-29 | [查看目录](Chrome-extensions/extension-manager-mv3/) |
-| Cookie 管理器（极简离线版） | 纯本地查看、搜索、编辑、新增、删除与导入导出当前站点 Cookie（完整支持 `HttpOnly`），支持一键复制全部与多格式导出 | 2026-11-29 | [查看目录](Chrome-extensions/cookie-manager-mv3/) |
+| 扩展管理器 - 极简筛选与分组 | 一键筛选开启中/已关闭/本地开发扩展，支持实时搜索、置顶收藏、场景分组跨设备云同步（`chrome.storage.sync`）与批量开关/安全卸载 | 2026-11-29 | [说明](Chrome-extensions/extension-manager-mv3/README.md) · [查看目录](Chrome-extensions/extension-manager-mv3/) |
+| Cookie 管理器（极简离线版） | 纯本地查看、搜索、编辑、新增、删除与导入导出当前站点 Cookie（完整支持 `HttpOnly`），支持一键复制全部与多格式导出 | 2026-11-29 | [说明](Chrome-extensions/cookie-manager-mv3/README.md) · [查看目录](Chrome-extensions/cookie-manager-mv3/) |
 
 # 服务器运维
 
