@@ -59,6 +59,14 @@
 | 扩展管理器 - 极简筛选与分组 | 一键筛选开启中/已关闭/本地开发扩展，支持实时搜索、置顶收藏、场景分组跨设备云同步（`chrome.storage.sync`）与批量开关/安全卸载 | 2026-11-29 | [说明](Chrome-extensions/extension-manager-mv3/README.md) · [查看目录](Chrome-extensions/extension-manager-mv3/) |
 | Cookie 管理器（极简离线版） | 纯本地查看、搜索、编辑、新增、清理与剪贴板备份恢复当前网站 Cookie（完整支持 `HttpOnly`），支持一键复制全部与下载器格式 | 2026-11-29 | [说明](Chrome-extensions/cookie-manager-mv3/README.md) · [查看目录](Chrome-extensions/cookie-manager-mv3/) |
 
+# Raycast 脚本命令（macOS）
+
+这一类是适用于 macOS Raycast 的 Script Commands，可在 Raycast 设置 → Extensions → Script Commands 中添加 `Raycast/` 目录并绑定全局快捷键使用。
+
+| 脚本 | 用途 | 最后更新 | 地址 |
+| --- | --- | --- | --- |
+| Ask Gemini 总结当前页 | 原生底层接口 ~50ms 定位 Chrome 右上角「Ask Gemini」，一键自动打开侧边栏、粘贴中文结构化总结指令并回车发送（自动还原原剪贴板） | 2026-11-29 | [查看脚本](Raycast/ask-gemini-summarize.sh) |
+
 # 服务器运维
 
 这一类用于新服务器的初始环境准备。脚本会修改系统软件、时区和网络参数，执行前应先阅读脚本，并确认目标系统与现有配置。
