@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <title>Cookie 管理器</title>
+  <style>
+    :root { color-scheme: light dark; --bg: #ffffff; --surface: #f8fafc; --border: #e2e8f0; --text: #0f172a; --muted: #64748b; --primary: #2563eb; --danger: #dc2626; }
+    @media (prefers-color-scheme: dark) {
+      :root { --bg: #0f172a; --surface: #1e293b; --border: #334155; --text: #f8fafc; --muted: #94a3b8; --primary: #3b82f6; --danger: #ef4444; }
+    }
+    * { box-sizing: border-box; }
+    body { width: 460px; max-height: 580px; margin: 0; background: var(--bg); color: var(--text); font: 13px/1.45 system-ui,-apple-system,sans-serif; display: flex; flex-direction: column; }
+    header { padding: 12px 14px; border-bottom: 1px solid var(--border); background: var(--surface); }
+    .top { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+    .host { font-weight: 600; font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .count { font-size: 12px; color: var(--muted); white-space: nowrap; }
+    .actions { display: flex; gap: 6px; margin-top: 8px; flex-wrap: wrap; }
+    input[type="text"], textarea, select { width: 100%; background: var(--bg); color: var(--text); border: 1px solid var(--border); border-radius: 6px; padding: 6px 8px; font: 12px/1.4 ui-monospace,SFMono-Regular,Menlo,monospace; }
+    button { background: var(--primary); color: #fff; border: none; border-radius: 6px; padding: 5px 10px; font-size: 12px; font-weight: 500; cursor: pointer; }
+    button.ghost { background: transparent; color: var(--text); border: 1px solid var(--border); }
+    button.danger { background: var(--danger); }
+    button:hover { opacity: 0.9; }
+    .search-wrap { padding: 8px 14px; border-bottom: 1px solid var(--border); }
+    .list { flex: 1; overflow-y: auto; padding: 8px 14px; display: flex; flex-direction: column; gap: 8px; }
+    details { background: var(--surface); border: 1px solid var(--border); border-radius: 8px; padding: 8px 10px; }
+    summary { cursor: pointer; display: flex; justify-content: space-between; align-items: center; gap: 8px; list-style: none; }
+    summary::-webkit-details-marker { display: none; }
+    .cname { font-weight: 600; word-break: break-all; }
+    .tags { display: flex; gap: 4px; flex-shrink: 0; }
+    .tag { font-size: 10px; padding: 1px 5px; border-radius: 4px; background: var(--border); color: var(--muted); }
+    .tag.http { background: rgba(37,99,235,0.15); color: var(--primary); }
+    .form { margin-top: 8px; display: flex; flex-direction: column; gap: 6px; border-top: 1px solid var(--border); padding-top: 8px; }
+    .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+    .checks { display: flex; gap: 12px; font-size: 12px; color: var(--muted); }
+    .row-btns { display: flex; justify-content: flex-end; gap: 6px; margin-top: 4px; }
+    .panel { display: none; padding: 10px 14px; border-bottom: 1px solid var(--border); background: var(--surface); flex-direction: column; gap: 6px; }
+    .panel.open { display: flex; }
+    .toast { padding: 6px 14px; font-size: 12px; color: var(--primary); min-height: 28px; border-top: 1px solid var(--border); background: var(--surface); }
+    .empty { text-align: center; color: var(--muted); padding: 28px 0; }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="top">
+      <div class="host" id="host">读取当前标签页...</div>
+      <div class="count" id="count"></div>
+    </div>
+    <div class="actions">
+      <button id="btn-copy-header" title="复制标准 Cookie 文本 (a=1; b=2)，适合粘贴到脚本、curl 或第三方工具">一键复制全部</button>
+      <button class="ghost" id="btn-export" title="导出为 JSON 格式，方便导入到其他浏览器或兼容 EditThisCookie">备份导出</button>
+      <button class="ghost" id="btn-copy-netscape" title="复制 Netscape (cookies.txt) 格式，适合 yt-dlp 等下载工具">下载器格式</button>
+      <button class="ghost" id="btn-add">+ 新增</button>
+      <button class="ghost" id="btn-import" title="粘贴之前导出的 JSON 恢复登录态">恢复导入</button>
+      <button class="danger" id="btn-clear">清空本站</button>
+    </div>
+  </header>
+
+  <div class="panel" id="add-panel">
+    <div style="font-weight:600;">新增一条 Cookie</div>
+    <div class="grid2">
+      <input type="text" id="new-name" placeholder="名称 (Name)" />
+      <input type="text" id="new-path" placeholder="路径 (默认 /)" value="/" />
+    </div>
+    <textarea id="new-value" rows="2" placeholder="内容 (Value)"></textarea>
+    <div class="checks">
+      <label title="开启后网页脚本无法读取，更安全"><input type="checkbox" id="new-http" /> 登录保护 (HttpOnly)</label>
+      <label title="仅在 HTTPS 加密网站下发送"><input type="checkbox" id="new-secure" checked /> 仅 HTTPS</label>
+    </div>
+    <div class="row-btns">
+      <button class="ghost" id="btn-add-cancel">取消</button>
+      <button id="btn-add-save">保存新增</button>
+    </div>
+  </div>
+
+  <div class="panel" id="import-panel">
+    <div style="font-weight:600;">粘贴备份数据（兼容 EditThisCookie 导出的 JSON）</div>
+    <textarea id="import-json" rows="4" placeholder='[{"name":"foo","value":"bar"}]'></textarea>
+    <div class="row-btns">
+      <button class="ghost" id="btn-import-cancel">取消</button>
+      <button id="btn-import-run">开始导入</button>
+    </div>
+  </div>
+
+  <div class="search-wrap">
+    <input type="text" id="search" placeholder="搜索 Cookie 名称、值或域名..." />
+  </div>
+
+  <div class="list" id="list"></div>
+  <div class="toast" id="toast">就绪</div>
+
+  <script src="popup.js"></script>
+</body>
+</html>

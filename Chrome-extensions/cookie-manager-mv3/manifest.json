@@ -1,0 +1,17 @@
+{
+  "manifest_version": 3,
+  "name": "Cookie 管理器 (极简离线版)",
+  "version": "1.0.0",
+  "description": "纯本地离线查看、搜索、修改、新增、删除与导入导出当前站点 Cookie（完整支持 HttpOnly），零后台常驻、零联网。",
+  "permissions": [
+    "cookies",
+    "activeTab"
+  ],
+  "host_permissions": [
+    "<all_urls>"
+  ],
+  "action": {
+    "default_title": "Cookie 管理器",
+    "default_popup": "popup.html"
+  }
+}

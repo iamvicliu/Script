@@ -1,0 +1,447 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <title>扩展管理器</title>
+  <style>
+    :root {
+      --bg: #ffffff;
+      --bg-soft: #f8fafc;
+      --bg-hover: #f1f5f9;
+      --border: #e2e8f0;
+      --text: #0f172a;
+      --muted: #64748b;
+      --primary: #2563eb;
+      --primary-soft: #eff6ff;
+      --danger: #dc2626;
+      --danger-soft: #fef2f2;
+      --green: #16a34a;
+      --amber: #d97706;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      width: 460px;
+      height: 580px;
+      font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif;
+      font-size: 13px;
+      color: var(--text);
+      background: var(--bg);
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+    .header {
+      padding: 12px 14px 10px;
+      background: #0f172a;
+      color: #fff;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+    .header-left {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .header-title {
+      font-size: 14px;
+      font-weight: 600;
+    }
+    .sync-tag {
+      font-size: 11px;
+      background: rgba(16, 185, 129, 0.2);
+      color: #6ee7b7;
+      padding: 2px 7px;
+      border-radius: 999px;
+    }
+    .header-actions {
+      display: flex;
+      gap: 6px;
+    }
+    .icon-text-btn {
+      border: 1px solid rgba(255,255,255,0.2);
+      background: rgba(255,255,255,0.08);
+      color: #e2e8f0;
+      border-radius: 7px;
+      padding: 4px 8px;
+      font-size: 11px;
+      cursor: pointer;
+    }
+    .icon-text-btn:hover { background: rgba(255,255,255,0.16); color: #fff; }
+
+    .tabs {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      background: var(--bg-soft);
+      border-bottom: 1px solid var(--border);
+    }
+    .tab {
+      border: none;
+      background: transparent;
+      padding: 9px 4px;
+      font-size: 12px;
+      font-weight: 500;
+      color: var(--muted);
+      cursor: pointer;
+      border-bottom: 2px solid transparent;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 4px;
+    }
+    .tab .num {
+      font-size: 11px;
+      background: #e2e8f0;
+      color: #475569;
+      padding: 0 5px;
+      border-radius: 999px;
+    }
+    .tab.active {
+      color: var(--primary);
+      border-bottom-color: var(--primary);
+      background: #fff;
+      font-weight: 600;
+    }
+    .tab.active .num {
+      background: var(--primary-soft);
+      color: var(--primary);
+    }
+
+    .controls {
+      padding: 9px 12px;
+      display: flex;
+      gap: 8px;
+      align-items: center;
+      border-bottom: 1px solid var(--border);
+      background: #fff;
+    }
+    .search {
+      flex: 1;
+      padding: 6px 10px;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      font-size: 12px;
+      outline: none;
+    }
+    .search:focus { border-color: var(--primary); }
+    .select {
+      padding: 6px 8px;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      font-size: 12px;
+      background: #fff;
+      color: var(--text);
+      outline: none;
+    }
+
+    .scene-bar {
+      padding: 8px 12px;
+      background: var(--bg-soft);
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+    }
+    .scene-bar.hidden { display: none; }
+    .scene-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+    }
+    .scene-title {
+      font-size: 12px;
+      font-weight: 600;
+      color: #334155;
+    }
+    .scene-list {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+    .scene-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 4px 8px;
+      border-radius: 8px;
+      border: 1px solid #cbd5e1;
+      background: #fff;
+      font-size: 12px;
+      cursor: pointer;
+    }
+    .scene-chip:hover { border-color: var(--primary); background: var(--primary-soft); }
+    .scene-del {
+      border: none;
+      background: transparent;
+      color: #94a3b8;
+      cursor: pointer;
+      font-size: 13px;
+      padding: 0 2px;
+      line-height: 1;
+    }
+    .scene-del:hover { color: var(--danger); }
+
+    .batch-bar {
+      padding: 7px 12px;
+      background: #eff6ff;
+      border-bottom: 1px solid #bfdbfe;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 12px;
+      color: #1e40af;
+    }
+    .batch-bar.hidden { display: none; }
+    .btn {
+      padding: 4px 9px;
+      border-radius: 7px;
+      border: 1px solid #cbd5e1;
+      background: #fff;
+      color: var(--text);
+      font-size: 11px;
+      cursor: pointer;
+      font-weight: 500;
+    }
+    .btn:hover { background: var(--bg-hover); }
+    .btn.primary {
+      background: var(--primary);
+      border-color: var(--primary);
+      color: #fff;
+    }
+    .btn.primary:hover { background: #1d4ed8; }
+    .btn.danger {
+      background: var(--danger-soft);
+      border-color: #fecaca;
+      color: var(--danger);
+    }
+
+    .list {
+      flex: 1;
+      overflow-y: auto;
+      padding: 8px 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .card {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 8px 10px;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      background: #fff;
+      transition: border-color 0.15s, background 0.15s;
+    }
+    .card:hover { border-color: #cbd5e1; background: #fcfdff; }
+    .card.disabled { background: #f8fafc; opacity: 0.78; }
+    .card.disabled:hover { opacity: 1; }
+
+    .ext-icon {
+      width: 28px;
+      height: 28px;
+      border-radius: 7px;
+      flex-shrink: 0;
+      object-fit: contain;
+    }
+    .ext-fallback {
+      width: 28px;
+      height: 28px;
+      border-radius: 7px;
+      flex-shrink: 0;
+      background: #e2e8f0;
+      color: #475569;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: 700;
+      font-size: 13px;
+    }
+    .meta {
+      flex: 1;
+      min-width: 0;
+    }
+    .name-row {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+    }
+    .name {
+      font-weight: 600;
+      font-size: 13px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .tag {
+      font-size: 10px;
+      padding: 1px 5px;
+      border-radius: 5px;
+      flex-shrink: 0;
+      font-weight: 500;
+    }
+    .tag.dev { background: #fef3c7; color: #b45309; }
+    .tag.self { background: #dbeafe; color: #1d4ed8; }
+    .sub {
+      font-size: 11px;
+      color: var(--muted);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      margin-top: 2px;
+    }
+
+    .actions {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      flex-shrink: 0;
+    }
+    .mini-icon {
+      width: 24px;
+      height: 24px;
+      border: none;
+      background: transparent;
+      border-radius: 6px;
+      cursor: pointer;
+      font-size: 13px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: #94a3b8;
+    }
+    .mini-icon:hover { background: var(--bg-hover); color: #334155; }
+    .mini-icon.pinned { color: #f59e0b; }
+    .mini-icon.del:hover { background: var(--danger-soft); color: var(--danger); }
+
+    .switch {
+      position: relative;
+      display: inline-block;
+      width: 34px;
+      height: 19px;
+      margin-left: 2px;
+    }
+    .switch input { opacity: 0; width: 0; height: 0; }
+    .slider {
+      position: absolute;
+      cursor: pointer;
+      inset: 0;
+      background: #cbd5e1;
+      border-radius: 999px;
+      transition: 0.18s;
+    }
+    .slider:before {
+      content: "";
+      position: absolute;
+      height: 15px;
+      width: 15px;
+      left: 2px;
+      bottom: 2px;
+      background: #fff;
+      border-radius: 50%;
+      transition: 0.18s;
+      box-shadow: 0 1px 2px rgba(0,0,0,0.2);
+    }
+    input:checked + .slider { background: var(--primary); }
+    input:checked + .slider:before { transform: translateX(15px); }
+    input:disabled + .slider { opacity: 0.45; cursor: not-allowed; }
+
+    .footer {
+      padding: 7px 12px;
+      border-top: 1px solid var(--border);
+      background: var(--bg-soft);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 11px;
+      color: var(--muted);
+    }
+    .empty {
+      text-align: center;
+      color: var(--muted);
+      padding: 40px 16px;
+      line-height: 1.7;
+    }
+    .toast {
+      position: fixed;
+      bottom: 38px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: #0f172a;
+      color: #fff;
+      padding: 6px 12px;
+      border-radius: 8px;
+      font-size: 12px;
+      box-shadow: 0 8px 20px rgba(0,0,0,0.2);
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.2s;
+    }
+    .toast.show { opacity: 1; }
+  </style>
+</head>
+<body>
+  <div class="header">
+    <div class="header-left">
+      <span class="header-title">扩展管理器</span>
+      <span class="sync-tag" title="置顶和场景分组会随 Google 账号自动跨电脑同步">云同步就绪</span>
+    </div>
+    <div class="header-actions">
+      <button class="icon-text-btn" id="btn-toggle-scenes">场景分组</button>
+      <button class="icon-text-btn" id="btn-toggle-batch">批量操作</button>
+      <button class="icon-text-btn" id="btn-open-chrome-ext" title="打开 Chrome 原生扩展管理页">原生页</button>
+    </div>
+  </div>
+
+  <div class="tabs">
+    <button class="tab active" data-filter="enabled">开启中 <span class="num" id="cnt-enabled">0</span></button>
+    <button class="tab" data-filter="disabled">已关闭 <span class="num" id="cnt-disabled">0</span></button>
+    <button class="tab" data-filter="all">全部 <span class="num" id="cnt-all">0</span></button>
+    <button class="tab" data-filter="dev">本地开发 <span class="num" id="cnt-dev">0</span></button>
+  </div>
+
+  <div class="controls">
+    <input id="search" class="search" type="search" placeholder="搜索扩展名称、简介或 ID..." autofocus />
+    <select id="sort" class="select" title="排序方式">
+      <option value="default">默认排序</option>
+      <option value="name">按名称 A-Z</option>
+      <option value="disabled-first">已关闭优先</option>
+    </select>
+  </div>
+
+  <div class="scene-bar hidden" id="scene-bar">
+    <div class="scene-head">
+      <span class="scene-title">场景分组（点击一键切换当前开启的扩展）</span>
+      <div style="display:flex;gap:5px;">
+        <button class="btn primary" id="btn-save-scene">+ 存当前状态为场景</button>
+        <button class="btn" id="btn-export-cfg">导出</button>
+        <button class="btn" id="btn-import-cfg">导入</button>
+        <input type="file" id="file-import" accept=".json" style="display:none" />
+      </div>
+    </div>
+    <div class="scene-list" id="scene-list"></div>
+  </div>
+
+  <div class="batch-bar hidden" id="batch-bar">
+    <span id="batch-info">已选 0 个</span>
+    <button class="btn" id="btn-select-visible">全选当前列表</button>
+    <button class="btn" id="btn-clear-select">清空</button>
+    <button class="btn primary" id="btn-batch-enable" style="margin-left:auto;">批量开启</button>
+    <button class="btn danger" id="btn-batch-disable">批量关闭</button>
+  </div>
+
+  <div class="list" id="list"></div>
+
+  <div class="footer">
+    <span id="status-text">加载中...</span>
+    <span>纯本地离线 · 零后台常驻</span>
+  </div>
+
+  <div class="toast" id="toast"></div>
+
+  <script src="popup.js"></script>
+</body>
+</html>
