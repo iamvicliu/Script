@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         违禁词检查助手（纯本地无限次）
 // @namespace    https://github.com/iamvicliu/Script/tree/main/Tampermonkey/Banned-words-checker
-// @version      0.2.1
+// @version      0.2.2
 // @description  按 Option+Shift+W (Alt+Shift+W) 或通过篡改猴菜单呼出：纯本地离线检测广告法极限词、功效夸大词、平台引流词，支持一键下载缓存开源扩展词库（时政/违禁/低俗/广告等），永久离线不限次
 // @author       维克牛
 // @license      MIT
@@ -24,6 +24,7 @@
 
   const HOST_ID = '__ag_banned_words_host__';
   const HIGHLIGHT_CLASS = '__ag_bw_mark__';
+  const INPUT_FLAG_CLASS = '__ag_bw_input_hit__';
   const STYLE_ID = '__ag_bw_page_style__';
   const STORAGE_CUSTOM_KEY = 'custom_words_text';
   const STORAGE_CATS_KEY = 'enabled_categories';
@@ -404,6 +405,10 @@
         outline: 2px solid #2563eb !important;
         outline-offset: 2px !important;
       }
+      .${INPUT_FLAG_CLASS} {
+        outline: 2px dashed #dc2626 !important;
+        outline-offset: 2px !important;
+      }
     `;
     (document.head || document.documentElement).appendChild(style);
   }
@@ -415,6 +420,9 @@
       if (!parent) return;
       parent.replaceChild(document.createTextNode(mark.textContent || ''), mark);
       parent.normalize();
+    });
+    document.querySelectorAll(`.${INPUT_FLAG_CLASS}`).forEach((el) => {
+      el.classList.remove(INPUT_FLAG_CLASS);
     });
     pageMatches = [];
   }
@@ -490,7 +498,7 @@
             cursor: 0
           });
         }
-        statMap.get(statKey).elements.push(mark);
+        statMap.get(statKey).elements.push({ type: 'mark', el: mark });
         lastIdx = m.end;
       }
 
@@ -503,8 +511,62 @@
       }
     }
 
+    // 同步扫描页面可见的输入框（textarea / input）与富文本编辑框（contenteditable），不篡改其内部 DOM
+    const editableNodes = collectVisibleEditableElements();
+    for (const el of editableNodes) {
+      const isField = el.tagName === 'TEXTAREA' || el.tagName === 'INPUT';
+      const val = isField ? (el.value || '') : (el.innerText || '');
+      if (!val.trim()) continue;
+      const matches = findMatchesInText(val);
+      if (matches.length === 0) continue;
+
+      el.classList.add(INPUT_FLAG_CLASS);
+      for (const m of matches) {
+        const meta = m.meta;
+        const statKey = meta.word.toLowerCase();
+        if (!statMap.has(statKey)) {
+          statMap.set(statKey, {
+            word: meta.word,
+            catId: meta.catId,
+            catName: meta.catName,
+            color: meta.color,
+            bg: meta.bg,
+            elements: [],
+            cursor: 0,
+            inInput: false
+          });
+        }
+        const entry = statMap.get(statKey);
+        entry.inInput = true;
+        entry.elements.push({
+          type: isField ? 'field' : 'editable',
+          el,
+          start: m.start,
+          end: m.end
+        });
+      }
+    }
+
     pageMatches = Array.from(statMap.values()).sort((a, b) => b.elements.length - a.elements.length);
     return pageMatches;
+  }
+
+  function collectVisibleEditableElements() {
+    const candidates = Array.from(
+      document.querySelectorAll('textarea, input[type="text"], input[type="search"], input:not([type]), [contenteditable="true"], [contenteditable=""]')
+    );
+    const result = [];
+    for (const el of candidates) {
+      if (el.id === HOST_ID || el.closest(`#${HOST_ID}`)) continue;
+      // 跳过嵌套在其他 contenteditable 内部的子节点，避免重复统计
+      if (el.parentElement && el.parentElement.closest('[contenteditable="true"], [contenteditable=""]')) continue;
+      const style = window.getComputedStyle(el);
+      if (style.display === 'none' || style.visibility === 'hidden') continue;
+      const rect = el.getBoundingClientRect();
+      if (rect.width === 0 && rect.height === 0) continue;
+      result.push(el);
+    }
+    return result;
   }
 
   function analyzePlainText(text) {
@@ -601,7 +663,7 @@
             <div class="hit-row" data-idx="${idx}">
               <div class="hit-left">
                 <span class="word-chip" style="background:${item.bg};color:${item.color}">${escapeHtml(item.word)}</span>
-                <span class="cat-tag">${escapeHtml(item.catName)}</span>
+                <span class="cat-tag">${escapeHtml(item.catName)}${item.inInput ? ' · 含输入框' : ''}</span>
               </div>
               <div class="hit-right">
                 <span class="count-badge">${item.elements.length} 处</span>
@@ -623,6 +685,7 @@
         <textarea id="input-text" class="textarea" placeholder="把公众号、小红书、抖音或商品文案粘贴到这里，实时标红敏感词（纯本地检测，不上传网络、不限次数）..."></textarea>
         <div class="toolbar">
           <button class="btn primary" id="btn-copy-clean">复制清理后文案</button>
+          <button class="btn" id="btn-grab-editor">读取页面输入框</button>
           <button class="btn" id="btn-clear-text">清空</button>
           <span class="summary" id="text-summary">等待输入文案</span>
         </div>
@@ -987,10 +1050,18 @@
           document.querySelectorAll(`mark.${HIGHLIGHT_CLASS}.__ag_bw_focus__`).forEach((el) => {
             el.classList.remove('__ag_bw_focus__');
           });
-          const el = item.elements[item.cursor % item.elements.length];
+          const target = item.elements[item.cursor % item.elements.length];
           item.cursor = (item.cursor + 1) % item.elements.length;
-          el.classList.add('__ag_bw_focus__');
-          el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+          if (!target || !target.el) return;
+          target.el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+          if (target.type === 'mark') {
+            target.el.classList.add('__ag_bw_focus__');
+          } else if (target.type === 'field') {
+            target.el.focus();
+            try { target.el.setSelectionRange(target.start, target.end); } catch (_) {}
+          } else if (target.type === 'editable') {
+            target.el.focus();
+          }
         });
       });
     } else if (activeTab === 'text') {
@@ -1004,6 +1075,22 @@
       shadowRoot.getElementById('btn-clear-text')?.addEventListener('click', () => {
         if (textarea) textarea.value = '';
         updateTextCheck();
+      });
+      shadowRoot.getElementById('btn-grab-editor')?.addEventListener('click', () => {
+        const editors = collectVisibleEditableElements();
+        const texts = editors
+          .map((el) => (el.tagName === 'TEXTAREA' || el.tagName === 'INPUT' ? el.value : el.innerText) || '')
+          .map((t) => t.trim())
+          .filter(Boolean);
+        if (texts.length === 0) {
+          const sum = shadowRoot.getElementById('text-summary');
+          if (sum) sum.textContent = '当前页面没有检测到有内容的输入框';
+          return;
+        }
+        if (textarea) {
+          textarea.value = texts.join('\n\n');
+          updateTextCheck();
+        }
       });
       shadowRoot.getElementById('btn-copy-clean')?.addEventListener('click', async () => {
         const raw = textarea?.value || '';
