@@ -1,8 +1,8 @@
 // ==UserScript==
 // @name         违禁词检查助手（纯本地无限次）
 // @namespace    https://github.com/iamvicliu/Script/tree/main/Tampermonkey/Banned-words-checker
-// @version      0.2.2
-// @description  按 Option+Shift+W (Alt+Shift+W) 或通过篡改猴菜单呼出：纯本地离线检测广告法极限词、功效夸大词、平台引流词，支持一键下载缓存开源扩展词库（时政/违禁/低俗/广告等），永久离线不限次
+// @version      0.3.0
+// @description  按 Option+Shift+W (Alt+Shift+W) 或通过篡改猴菜单呼出：纯本地离线检测广告法极限词、功效夸大词、平台引流词，支持一键下载缓存开源扩展词库、按上游提交时间检查更新与输入框无损扫描，永久离线不限次
 // @author       维克牛
 // @license      MIT
 // @homepageURL  https://github.com/iamvicliu/Script/tree/main/Tampermonkey/Banned-words-checker
@@ -15,6 +15,7 @@
 // @grant        GM_xmlhttpRequest
 // @connect      raw.githubusercontent.com
 // @connect      fastly.jsdelivr.net
+// @connect      api.github.com
 // @connect      *
 // @run-at       document-idle
 // ==/UserScript==
@@ -52,8 +53,8 @@
     {
       id: 'medical',
       name: '医疗/功效夸大',
-      color: '#b91c1c',
-      bg: '#fecaca',
+      color: '#ea580c',
+      bg: '#ffedd5',
       words: [
         '根治', '包治', '包治百病', '药到病除', '立竿见影', '特效', '神效', '奇效', '防癌', '抗癌',
         '防脱发', '生发', '生发液', '治疗', '治愈', '疗效', '处方', '祖传秘方', '宫廷秘方', '秘方',
@@ -67,8 +68,8 @@
     {
       id: 'promise',
       name: '权威背书/承诺',
-      color: '#c2410c',
-      bg: '#ffedd5',
+      color: '#a16207',
+      bg: '#fef9c3',
       words: [
         '国家免检', '质量免检', '无需国家质量检测', '免抽检', '专供', '特供', '国家机关推荐',
         '老字号', '中国驰名商标', '驰名商标', '专家推荐', '权威认证', '权威推荐', '假一赔十',
@@ -80,8 +81,8 @@
     {
       id: 'platform',
       name: '平台引流/限流词',
-      color: '#a16207',
-      bg: '#fef9c3',
+      color: '#0f766e',
+      bg: '#ccfbf1',
       words: [
         '加微信', '加V', '加微', '微信号', '加我微信', '私信我', '私聊领', '私信领', 'VX', 'vx',
         '点击下方链接', '私下交易', '站外交易', '好评返现', '返现', '刷单', '兼职日结', '日入过万',
@@ -91,53 +92,65 @@
     }
   ];
 
-  // 公开 GitHub 词库订阅预设（按需下载并缓存在本地浏览器中，不写入脚本源码）
+  // 公开 GitHub 词库订阅预设（高区分度语义色板，支持按上游提交时间检查更新）
   const REMOTE_PRESETS = [
     {
       id: 'remote_politics_konsheng',
       name: '时政合规（主库）',
-      color: '#991b1b',
-      bg: '#fecdd3',
+      color: '#1d4ed8',
+      bg: '#dbeafe',
+      repo: 'Konsheng/Sensitive-lexicon',
+      filePath: 'Vocabulary/政治类型.txt',
       url: 'https://raw.githubusercontent.com/Konsheng/Sensitive-lexicon/main/Vocabulary/%E6%94%BF%E6%B2%BB%E7%B1%BB%E5%9E%8B.txt',
       fallbackUrl: 'https://fastly.jsdelivr.net/gh/Konsheng/Sensitive-lexicon@main/Vocabulary/%E6%94%BF%E6%B2%BB%E7%B1%BB%E5%9E%8B.txt'
     },
     {
       id: 'remote_politics_fwwdn',
       name: '时政合规（补充）',
-      color: '#9f1239',
-      bg: '#ffe4e6',
+      color: '#0369a1',
+      bg: '#e0f2fe',
+      repo: 'fwwdn/sensitive-stop-words',
+      filePath: '政治类.txt',
       url: 'https://raw.githubusercontent.com/fwwdn/sensitive-stop-words/master/%E6%94%BF%E6%B2%BB%E7%B1%BB.txt',
       fallbackUrl: 'https://fastly.jsdelivr.net/gh/fwwdn/sensitive-stop-words@master/%E6%94%BF%E6%B2%BB%E7%B1%BB.txt'
     },
     {
       id: 'remote_violence_konsheng',
       name: '暴恐违禁',
-      color: '#7f1d1d',
-      bg: '#fee2e2',
+      color: '#334155',
+      bg: '#e2e8f0',
+      repo: 'Konsheng/Sensitive-lexicon',
+      filePath: 'Vocabulary/暴恐词库.txt',
       url: 'https://raw.githubusercontent.com/Konsheng/Sensitive-lexicon/main/Vocabulary/%E6%9A%B4%E6%81%90%E8%AF%8D%E5%BA%93.txt',
       fallbackUrl: 'https://fastly.jsdelivr.net/gh/Konsheng/Sensitive-lexicon@main/Vocabulary/%E6%9A%B4%E6%81%90%E8%AF%8D%E5%BA%93.txt'
     },
     {
       id: 'remote_corruption_konsheng',
       name: '反腐廉政',
-      color: '#9a3412',
-      bg: '#ffedd5',
+      color: '#92400e',
+      bg: '#fde68a',
+      repo: 'Konsheng/Sensitive-lexicon',
+      filePath: 'Vocabulary/贪腐词库.txt',
       url: 'https://raw.githubusercontent.com/Konsheng/Sensitive-lexicon/main/Vocabulary/%E8%B4%AA%E8%85%90%E8%AF%8D%E5%BA%93.txt',
       fallbackUrl: 'https://fastly.jsdelivr.net/gh/Konsheng/Sensitive-lexicon@main/Vocabulary/%E8%B4%AA%E8%85%90%E8%AF%8D%E5%BA%93.txt'
     },
     {
       id: 'remote_porn_konsheng',
       name: '色情低俗',
-      color: '#be185d',
+      color: '#db2777',
       bg: '#fce7f3',
+      repo: 'Konsheng/Sensitive-lexicon',
+      filePath: 'Vocabulary/色情类型.txt',
       url: 'https://raw.githubusercontent.com/Konsheng/Sensitive-lexicon/main/Vocabulary/%E8%89%B2%E6%83%85%E7%B1%BB%E5%9E%8B.txt',
       fallbackUrl: 'https://fastly.jsdelivr.net/gh/Konsheng/Sensitive-lexicon@main/Vocabulary/%E8%89%B2%E6%83%85%E7%B1%BB%E5%9E%8B.txt'
     },
     {
       id: 'remote_ad_konsheng',
       name: '广告营销扩展',
-      color: '#b45309',
-      bg: '#fef3c7',
+      color: '#15803d',
+      bg: '#dcfce7',
+      repo: 'Konsheng/Sensitive-lexicon',
+      filePath: 'Vocabulary/广告类型.txt',
       url: 'https://raw.githubusercontent.com/Konsheng/Sensitive-lexicon/main/Vocabulary/%E5%B9%BF%E5%91%8A%E7%B1%BB%E5%9E%8B.txt',
       fallbackUrl: 'https://fastly.jsdelivr.net/gh/Konsheng/Sensitive-lexicon@main/Vocabulary/%E5%B9%BF%E5%91%8A%E7%B1%BB%E5%9E%8B.txt'
     }
@@ -147,11 +160,12 @@
   let activeTab = 'page'; // 'page' | 'text' | 'remote' | 'custom'
   let enabledCats = loadEnabledCategories();
   let customWordsText = loadCustomWordsText();
-  let remoteCache = loadRemoteCache(); // { [id]: { words: string[], updatedAt: string } }
+  let remoteCache = loadRemoteCache(); // { [id]: { words, updatedAt, syncedTs, remoteDate, remoteTs, hasUpdate } }
   let customRemoteUrls = loadCustomRemoteUrls(); // { id, name, url }[]
   let pageMatches = [];
   let cachedTrie = null;
   let trieDirty = true;
+  let panelPos = { top: 20, right: 20, left: null };
 
   function loadEnabledCategories() {
     try {
@@ -265,15 +279,15 @@
       .replace(/"/g, '&quot;');
   }
 
-  function fetchUrlText(url) {
+  function fetchRequest(url, method = 'GET') {
     return new Promise((resolve, reject) => {
       GM_xmlhttpRequest({
-        method: 'GET',
+        method,
         url,
         timeout: 15000,
         onload(resp) {
-          if (resp.status >= 200 && resp.status < 300 && resp.responseText) {
-            resolve(resp.responseText);
+          if (resp.status >= 200 && resp.status < 300) {
+            resolve(resp);
           } else {
             reject(new Error(`HTTP ${resp.status}`));
           }
@@ -284,21 +298,99 @@
     });
   }
 
+  function formatShortDate(isoOrTs) {
+    if (!isoOrTs) return '';
+    const d = new Date(isoOrTs);
+    if (Number.isNaN(d.getTime())) return '';
+    const pad = (n) => String(n).padStart(2, '0');
+    return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+  }
+
+  function formatLocalTime(ts) {
+    if (!ts) return '';
+    const d = new Date(ts);
+    if (Number.isNaN(d.getTime())) return '';
+    const pad = (n) => String(n).padStart(2, '0');
+    return `${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
+  }
+
+  async function fetchUpstreamTimestamp(source) {
+    // GitHub 预设词库：通过 GitHub Commits API 查该文件最近一次提交时间
+    if (source.repo && source.filePath) {
+      const apiUrl = `https://api.github.com/repos/${source.repo}/commits?path=${encodeURIComponent(source.filePath)}&per_page=1`;
+      const resp = await fetchRequest(apiUrl, 'GET');
+      const data = JSON.parse(resp.responseText || '[]');
+      const iso = data?.[0]?.commit?.committer?.date || data?.[0]?.commit?.author?.date;
+      if (iso) {
+        return { remoteTs: new Date(iso).getTime(), remoteDate: formatShortDate(iso) };
+      }
+      return null;
+    }
+    // 自定义链接：用 HEAD 查 Last-Modified 响应头
+    try {
+      const resp = await fetchRequest(source.url, 'HEAD');
+      const m = (resp.responseHeaders || '').match(/last-modified:\s*([^\r\n]+)/i);
+      if (m && m[1]) {
+        const ts = new Date(m[1].trim()).getTime();
+        if (!Number.isNaN(ts)) {
+          return { remoteTs: ts, remoteDate: formatShortDate(ts) };
+        }
+      }
+    } catch (_) {}
+    return null;
+  }
+
+  async function checkSourceUpdate(source) {
+    const info = await fetchUpstreamTimestamp(source);
+    if (!info) return { checked: false, hasUpdate: false };
+    const entry = remoteCache[source.id];
+    const hasUpdate = Boolean(entry && entry.syncedTs && info.remoteTs > entry.syncedTs);
+    if (entry) {
+      entry.remoteTs = info.remoteTs;
+      entry.remoteDate = info.remoteDate;
+      entry.hasUpdate = hasUpdate;
+    } else {
+      remoteCache[source.id] = {
+        words: [],
+        updatedAt: '',
+        syncedTs: 0,
+        remoteTs: info.remoteTs,
+        remoteDate: info.remoteDate,
+        hasUpdate: false
+      };
+    }
+    saveRemoteCache();
+    return { checked: true, hasUpdate, remoteDate: info.remoteDate };
+  }
+
   async function syncRemoteSource(source) {
     let raw = '';
     try {
-      raw = await fetchUrlText(source.url);
+      raw = (await fetchRequest(source.url, 'GET')).responseText;
     } catch (err) {
       if (source.fallbackUrl) {
-        raw = await fetchUrlText(source.fallbackUrl);
+        raw = (await fetchRequest(source.fallbackUrl, 'GET')).responseText;
       } else {
         throw err;
       }
     }
     const words = parseRemoteTxt(raw);
+    const now = Date.now();
+    const prev = remoteCache[source.id] || {};
+    let remoteMeta = { remoteTs: prev.remoteTs || 0, remoteDate: prev.remoteDate || '' };
+    if (!remoteMeta.remoteDate) {
+      try {
+        const fetched = await fetchUpstreamTimestamp(source);
+        if (fetched) remoteMeta = fetched;
+      } catch (_) {}
+    }
     remoteCache[source.id] = {
       words,
-      updatedAt: new Date().toLocaleString('zh-CN', { hour12: false })
+      updatedAt: formatLocalTime(now),
+      syncedTs: now,
+      remoteTs: remoteMeta.remoteTs,
+      remoteDate: remoteMeta.remoteDate,
+      hasUpdate: false
     };
     enabledCats.add(source.id);
     saveRemoteCache();
@@ -628,39 +720,30 @@
     const cachedRemoteSources = remoteSources.filter((s) => remoteCache[s.id]?.words?.length > 0);
     const activeTotalWords = getTrie().count;
 
-    const catPillsHtml = CATEGORIES.map((cat) => {
-      const checked = enabledCats.has(cat.id) ? 'checked' : '';
+    const renderPill = (id, name, count, color, bg) => {
+      const checked = enabledCats.has(id);
+      const style = checked
+        ? `background:${bg};border-color:${color}55;color:${color};font-weight:600;`
+        : `background:#f3f4f6;border-color:#e5e7eb;color:#6b7280;`;
       return `
-        <label class="cat-pill">
-          <input type="checkbox" data-cat="${cat.id}" ${checked} />
-          <span class="dot" style="background:${cat.color}"></span>
-          <span>${cat.name} (${cat.words.length})</span>
+        <label class="cat-pill" style="${style}">
+          <input type="checkbox" data-cat="${id}" ${checked ? 'checked' : ''} />
+          <span class="dot" style="background:${color}"></span>
+          <span>${escapeHtml(name)} (${count})</span>
         </label>
       `;
-    }).join('') + cachedRemoteSources.map((src) => {
-      const checked = enabledCats.has(src.id) ? 'checked' : '';
-      const cnt = remoteCache[src.id]?.words?.length || 0;
-      return `
-        <label class="cat-pill">
-          <input type="checkbox" data-cat="${src.id}" ${checked} />
-          <span class="dot" style="background:${src.color}"></span>
-          <span>${escapeHtml(src.name)} (${cnt})</span>
-        </label>
-      `;
-    }).join('') + `
-      <label class="cat-pill">
-        <input type="checkbox" data-cat="custom" ${enabledCats.has('custom') ? 'checked' : ''} />
-        <span class="dot" style="background:#7c3aed"></span>
-        <span>自定义 (${customCount})</span>
-      </label>
-    `;
+    };
+
+    const catPillsHtml = CATEGORIES.map((cat) => renderPill(cat.id, cat.name, cat.words.length, cat.color, cat.bg)).join('')
+      + cachedRemoteSources.map((src) => renderPill(src.id, src.name, remoteCache[src.id]?.words?.length || 0, src.color, src.bg)).join('')
+      + renderPill('custom', '自定义', customCount, '#7c3aed', '#ede9fe');
 
     let bodyHtml = '';
     if (activeTab === 'page') {
       const listHtml = pageMatches.length === 0
         ? `<div class="empty">当前网页未发现已勾选分类的违禁/敏感词 ✅<br><span class="sub">当前已启用 ${activeTotalWords.toLocaleString()} 词 · 可在「扩展词库」按需下载更多分类</span></div>`
         : pageMatches.map((item, idx) => `
-            <div class="hit-row" data-idx="${idx}">
+            <div class="hit-row" data-idx="${idx}" style="border-left:3px solid ${item.color}">
               <div class="hit-left">
                 <span class="word-chip" style="background:${item.bg};color:${item.color}">${escapeHtml(item.word)}</span>
                 <span class="cat-tag">${escapeHtml(item.catName)}${item.inInput ? ' · 含输入框' : ''}</span>
@@ -695,24 +778,36 @@
     } else if (activeTab === 'remote') {
       const rowsHtml = remoteSources.map((src) => {
         const entry = remoteCache[src.id];
-        const statusText = entry && entry.words?.length
-          ? `已离线缓存 ${entry.words.length.toLocaleString()} 词`
-          : '未下载';
+        const hasWords = Boolean(entry && entry.words?.length > 0);
+        const parts = [];
+        if (hasWords) {
+          parts.push(`已缓存 ${entry.words.length.toLocaleString()} 词`);
+          if (entry.updatedAt) parts.push(`同步于 ${entry.updatedAt}`);
+        } else {
+          parts.push('未下载');
+        }
+        if (entry?.remoteDate) {
+          parts.push(`词库更新 ${entry.remoteDate}`);
+        }
+        const updateTag = entry?.hasUpdate
+          ? `<span class="update-pill">有新内容</span>`
+          : '';
         const delCustomBtn = src.isCustomUrl
           ? `<button class="mini-btn danger" data-del-url="${src.id}">删</button>`
           : '';
         return `
-          <div class="remote-row">
+          <div class="remote-row" style="border-left:3px solid ${src.color}">
             <div class="remote-meta">
               <div class="remote-title">
                 <span class="dot" style="background:${src.color}"></span>
                 <span>${escapeHtml(src.name)}</span>
+                ${updateTag}
               </div>
-              <div class="remote-sub">${escapeHtml(statusText)}</div>
+              <div class="remote-sub">${escapeHtml(parts.join(' · '))}</div>
             </div>
             <div class="remote-ops">
-              <button class="mini-btn" data-sync-one="${src.id}">${entry ? '更新' : '下载'}</button>
-              ${entry ? `<button class="mini-btn" data-clear-one="${src.id}">移除</button>` : ''}
+              <button class="mini-btn ${entry?.hasUpdate ? 'highlight' : ''}" data-sync-one="${src.id}">${hasWords ? '更新' : '下载'}</button>
+              ${hasWords ? `<button class="mini-btn" data-clear-one="${src.id}">移除</button>` : ''}
               ${delCustomBtn}
             </div>
           </div>
@@ -720,11 +815,12 @@
       }).join('');
 
       bodyHtml = `
-        <div class="tip">点一次「下载」就会存到你电脑本地，以后断网也能秒查，绝不上传你的任何文案。</div>
+        <div class="tip">点一次「下载」就会存到你电脑本地，以后断网也能秒查；点「检查更新」可按上游提交时间判断词库是否有新内容。</div>
         <div class="toolbar">
-          <button class="btn primary" id="btn-sync-all">一键下载全部词库</button>
+          <button class="btn primary" id="btn-sync-all">一键下载全部</button>
+          <button class="btn" id="btn-check-updates">检查词库更新</button>
           <button class="btn" id="btn-clear-all-remote" ${cachedRemoteSources.length === 0 ? 'disabled' : ''}>清空缓存</button>
-          <span class="summary" id="remote-status">已启用 ${activeTotalWords.toLocaleString()} 词</span>
+          <span class="summary" id="remote-status">共 ${activeTotalWords.toLocaleString()} 词</span>
         </div>
         <div class="list">${rowsHtml}</div>
         <div class="add-url-box">
@@ -749,9 +845,9 @@
         :host { all: initial; }
         .panel {
           position: fixed;
-          top: 20px;
-          right: 20px;
-          width: 470px;
+          top: ${panelPos.top}px;
+          ${panelPos.left !== null ? `left: ${panelPos.left}px;` : `right: ${panelPos.right}px;`}
+          width: 486px;
           max-width: calc(100vw - 32px);
           max-height: calc(100vh - 40px);
           background: #ffffff;
@@ -773,6 +869,8 @@
           padding: 12px 14px;
           background: #111827;
           color: #ffffff;
+          cursor: move;
+          user-select: none;
         }
         .title {
           font-weight: 600;
@@ -923,7 +1021,17 @@
           cursor: pointer;
         }
         .mini-btn:hover { background: #eff6ff; border-color: #93c5fd; color: #1d4ed8; }
+        .mini-btn.highlight { background: #2563eb; border-color: #2563eb; color: #fff; }
+        .mini-btn.highlight:hover { background: #1d4ed8; color: #fff; }
         .mini-btn.danger:hover { background: #fef2f2; border-color: #fecaca; color: #dc2626; }
+        .update-pill {
+          font-size: 10px;
+          padding: 1px 6px;
+          border-radius: 999px;
+          background: #dcfce7;
+          color: #15803d;
+          font-weight: 600;
+        }
         .empty {
           text-align: center;
           padding: 26px 12px;
@@ -1010,6 +1118,34 @@
     if (!shadowRoot) return;
 
     shadowRoot.getElementById('btn-close')?.addEventListener('click', removePanel);
+
+    // 标题栏支持拖拽移动，避免遮挡页面右上角
+    const headerEl = shadowRoot.querySelector('.header');
+    const panelEl = shadowRoot.querySelector('.panel');
+    if (headerEl && panelEl) {
+      headerEl.addEventListener('mousedown', (ev) => {
+        if (ev.target.closest('button')) return;
+        const rect = panelEl.getBoundingClientRect();
+        const startX = ev.clientX;
+        const startY = ev.clientY;
+        const origLeft = rect.left;
+        const origTop = rect.top;
+        const onMove = (mEv) => {
+          const nextLeft = Math.max(8, Math.min(window.innerWidth - rect.width - 8, origLeft + (mEv.clientX - startX)));
+          const nextTop = Math.max(8, Math.min(window.innerHeight - 60, origTop + (mEv.clientY - startY)));
+          panelPos = { top: nextTop, left: nextLeft, right: null };
+          panelEl.style.left = `${nextLeft}px`;
+          panelEl.style.top = `${nextTop}px`;
+          panelEl.style.right = 'auto';
+        };
+        const onUp = () => {
+          window.removeEventListener('mousemove', onMove);
+          window.removeEventListener('mouseup', onUp);
+        };
+        window.addEventListener('mousemove', onMove);
+        window.addEventListener('mouseup', onUp);
+      });
+    }
 
     shadowRoot.querySelectorAll('.tab').forEach((btn) => {
       btn.addEventListener('click', () => {
@@ -1167,6 +1303,28 @@
 
       shadowRoot.getElementById('btn-sync-all')?.addEventListener('click', () => {
         batchSync(allSources);
+      });
+
+      shadowRoot.getElementById('btn-check-updates')?.addEventListener('click', async () => {
+        const btn = shadowRoot.getElementById('btn-check-updates');
+        if (btn) { btn.disabled = true; btn.textContent = '检查中...'; }
+        let updatedCount = 0;
+        let checkedCount = 0;
+        for (const src of allSources) {
+          setStatus(`正在检查（${checkedCount + 1}/${allSources.length}）：${src.name}...`);
+          try {
+            const res = await checkSourceUpdate(src);
+            if (res.checked) checkedCount += 1;
+            if (res.hasUpdate) updatedCount += 1;
+          } catch (_) {}
+        }
+        renderPanel();
+        const s = shadowRoot.getElementById('remote-status');
+        if (s) {
+          s.textContent = updatedCount > 0
+            ? `发现 ${updatedCount} 个词库有新内容 🔔`
+            : `已检查 ${checkedCount} 个词库，均为最新 ✅`;
+        }
       });
 
       shadowRoot.getElementById('btn-clear-all-remote')?.addEventListener('click', () => {
