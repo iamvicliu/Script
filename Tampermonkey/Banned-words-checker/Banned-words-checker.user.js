@@ -1,8 +1,8 @@
 // ==UserScript==
-// @name         违禁词检查助手（纯本地无限次 + GitHub 词库订阅）
+// @name         违禁词检查助手（纯本地无限次）
 // @namespace    https://github.com/iamvicliu/Script/tree/main/Tampermonkey/Banned-words-checker
-// @version      0.2.0
-// @description  按 Option+Shift+W (Alt+Shift+W) 或通过篡改猴菜单呼出：内置广告法/医疗/承诺/引流词库，支持一键订阅并本地缓存 GitHub 公开敏感词库（政治/暴恐/色情/广告等），前缀树引擎万级词库不卡顿，永久离线不限次
+// @version      0.2.1
+// @description  按 Option+Shift+W (Alt+Shift+W) 或通过篡改猴菜单呼出：纯本地离线检测广告法极限词、功效夸大词、平台引流词，支持一键下载缓存开源扩展词库（时政/违禁/低俗/广告等），永久离线不限次
 // @author       维克牛
 // @license      MIT
 // @homepageURL  https://github.com/iamvicliu/Script/tree/main/Tampermonkey/Banned-words-checker
@@ -90,11 +90,11 @@
     }
   ];
 
-  // 公开 GitHub 词库订阅预设（按需拉取并缓存在本地浏览器中，不写入脚本源码）
+  // 公开 GitHub 词库订阅预设（按需下载并缓存在本地浏览器中，不写入脚本源码）
   const REMOTE_PRESETS = [
     {
       id: 'remote_politics_konsheng',
-      name: '政治敏感词（Konsheng）',
+      name: '时政合规（主库）',
       color: '#991b1b',
       bg: '#fecdd3',
       url: 'https://raw.githubusercontent.com/Konsheng/Sensitive-lexicon/main/Vocabulary/%E6%94%BF%E6%B2%BB%E7%B1%BB%E5%9E%8B.txt',
@@ -102,7 +102,7 @@
     },
     {
       id: 'remote_politics_fwwdn',
-      name: '涉政补充（fwwdn）',
+      name: '时政合规（补充）',
       color: '#9f1239',
       bg: '#ffe4e6',
       url: 'https://raw.githubusercontent.com/fwwdn/sensitive-stop-words/master/%E6%94%BF%E6%B2%BB%E7%B1%BB.txt',
@@ -110,7 +110,7 @@
     },
     {
       id: 'remote_violence_konsheng',
-      name: '暴恐违法（Konsheng）',
+      name: '暴恐违禁',
       color: '#7f1d1d',
       bg: '#fee2e2',
       url: 'https://raw.githubusercontent.com/Konsheng/Sensitive-lexicon/main/Vocabulary/%E6%9A%B4%E6%81%90%E8%AF%8D%E5%BA%93.txt',
@@ -118,7 +118,7 @@
     },
     {
       id: 'remote_corruption_konsheng',
-      name: '贪腐敏感（Konsheng）',
+      name: '反腐廉政',
       color: '#9a3412',
       bg: '#ffedd5',
       url: 'https://raw.githubusercontent.com/Konsheng/Sensitive-lexicon/main/Vocabulary/%E8%B4%AA%E8%85%90%E8%AF%8D%E5%BA%93.txt',
@@ -126,7 +126,7 @@
     },
     {
       id: 'remote_porn_konsheng',
-      name: '色情低俗（Konsheng）',
+      name: '色情低俗',
       color: '#be185d',
       bg: '#fce7f3',
       url: 'https://raw.githubusercontent.com/Konsheng/Sensitive-lexicon/main/Vocabulary/%E8%89%B2%E6%83%85%E7%B1%BB%E5%9E%8B.txt',
@@ -134,7 +134,7 @@
     },
     {
       id: 'remote_ad_konsheng',
-      name: '广告扩展词库（Konsheng）',
+      name: '广告营销扩展',
       color: '#b45309',
       bg: '#fef3c7',
       url: 'https://raw.githubusercontent.com/Konsheng/Sensitive-lexicon/main/Vocabulary/%E5%B9%BF%E5%91%8A%E7%B1%BB%E5%9E%8B.txt',
@@ -596,7 +596,7 @@
     let bodyHtml = '';
     if (activeTab === 'page') {
       const listHtml = pageMatches.length === 0
-        ? `<div class="empty">当前网页未发现已勾选分类的违禁/敏感词 ✅<br><span class="sub">当前已生效 ${activeTotalWords.toLocaleString()} 词 · 可前往「词库订阅」拉取政治/暴恐等 GitHub 公开词库</span></div>`
+        ? `<div class="empty">当前网页未发现已勾选分类的违禁/敏感词 ✅<br><span class="sub">当前已启用 ${activeTotalWords.toLocaleString()} 词 · 可在「扩展词库」按需下载更多分类</span></div>`
         : pageMatches.map((item, idx) => `
             <div class="hit-row" data-idx="${idx}">
               <div class="hit-left">
@@ -612,17 +612,17 @@
 
       bodyHtml = `
         <div class="toolbar">
-          <button class="btn primary" id="btn-rescan">重新扫描网页</button>
-          <button class="btn" id="btn-clear-hl">清除网页标红</button>
+          <button class="btn primary" id="btn-rescan">重新扫描</button>
+          <button class="btn" id="btn-clear-hl">清除标红</button>
           <span class="summary">共命中 <b>${totalPageHits}</b> 处（${pageMatches.length} 个词）</span>
         </div>
         <div class="list">${listHtml}</div>
       `;
     } else if (activeTab === 'text') {
       bodyHtml = `
-        <textarea id="input-text" class="textarea" placeholder="把公众号、小红书、抖音或商品文案粘贴到这里，实时标红敏感词与违禁词（纯本地检测，不上传网络、不限次数）..."></textarea>
+        <textarea id="input-text" class="textarea" placeholder="把公众号、小红书、抖音或商品文案粘贴到这里，实时标红敏感词（纯本地检测，不上传网络、不限次数）..."></textarea>
         <div class="toolbar">
-          <button class="btn primary" id="btn-copy-clean">复制去掉敏感词后的文案</button>
+          <button class="btn primary" id="btn-copy-clean">复制清理后文案</button>
           <button class="btn" id="btn-clear-text">清空</button>
           <span class="summary" id="text-summary">等待输入文案</span>
         </div>
@@ -633,8 +633,8 @@
       const rowsHtml = remoteSources.map((src) => {
         const entry = remoteCache[src.id];
         const statusText = entry && entry.words?.length
-          ? `已本地缓存 ${entry.words.length.toLocaleString()} 词 · ${entry.updatedAt}`
-          : '未拉取（点右侧按钮下载到本地离线使用）';
+          ? `已离线缓存 ${entry.words.length.toLocaleString()} 词`
+          : '未下载';
         const delCustomBtn = src.isCustomUrl
           ? `<button class="mini-btn danger" data-del-url="${src.id}">删</button>`
           : '';
@@ -648,8 +648,8 @@
               <div class="remote-sub">${escapeHtml(statusText)}</div>
             </div>
             <div class="remote-ops">
-              <button class="mini-btn" data-sync-one="${src.id}">${entry ? '更新' : '拉取'}</button>
-              ${entry ? `<button class="mini-btn" data-clear-one="${src.id}">清缓存</button>` : ''}
+              <button class="mini-btn" data-sync-one="${src.id}">${entry ? '更新' : '下载'}</button>
+              ${entry ? `<button class="mini-btn" data-clear-one="${src.id}">移除</button>` : ''}
               ${delCustomBtn}
             </div>
           </div>
@@ -657,26 +657,26 @@
       }).join('');
 
       bodyHtml = `
-        <div class="tip">词库来自 GitHub 公开仓库（如 Konsheng/Sensitive-lexicon、fwwdn/sensitive-stop-words）。拉取后全部缓存在本地浏览器中，平时离线毫秒级匹配，不上传任何文案。</div>
+        <div class="tip">点一次「下载」就会存到你电脑本地，以后断网也能秒查，绝不上传你的任何文案。</div>
         <div class="toolbar">
-          <button class="btn primary" id="btn-sync-politics">一键拉取全部政治词库</button>
-          <button class="btn" id="btn-sync-all">拉取全部预设</button>
-          <span class="summary" id="remote-status">已生效 ${activeTotalWords.toLocaleString()} 词</span>
+          <button class="btn primary" id="btn-sync-all">一键下载全部词库</button>
+          <button class="btn" id="btn-clear-all-remote" ${cachedRemoteSources.length === 0 ? 'disabled' : ''}>清空缓存</button>
+          <span class="summary" id="remote-status">已启用 ${activeTotalWords.toLocaleString()} 词</span>
         </div>
         <div class="list">${rowsHtml}</div>
         <div class="add-url-box">
-          <input id="new-url-name" class="input" placeholder="词库名称（如：行业词库）" style="width:120px" />
-          <input id="new-url-href" class="input" placeholder="粘贴任意纯文本 .txt 词库 URL（每行一词）" style="flex:1" />
+          <input id="new-url-name" class="input" placeholder="词库名称" style="width:100px" />
+          <input id="new-url-href" class="input" placeholder="粘贴 .txt 词库链接（每行一个词）" style="flex:1" />
           <button class="btn" id="btn-add-url">添加</button>
         </div>
       `;
     } else {
       bodyHtml = `
-        <div class="tip">每行一个词，或用逗号、顿号分隔。保存后自动跨网站生效，完全存在你本地浏览器里。</div>
+        <div class="tip">每行一个词，或用逗号、顿号分隔。保存后自动跨网站生效，只存在你本地浏览器里。</div>
         <textarea id="custom-words-input" class="textarea" placeholder="例如：\n内部价\n独家秘制\n限时特惠">${escapeHtml(customWordsText)}</textarea>
         <div class="toolbar">
-          <button class="btn primary" id="btn-save-custom">保存自定义词库</button>
-          <span class="summary" id="custom-status">当前共 ${customCount} 个自定义词</span>
+          <button class="btn primary" id="btn-save-custom">保存自定义词</button>
+          <span class="summary" id="custom-status">当前共 ${customCount} 个词</span>
         </div>
       `;
     }
@@ -772,15 +772,19 @@
         .cat-pill {
           display: inline-flex;
           align-items: center;
-          gap: 4px;
-          padding: 3px 7px;
+          gap: 5px;
+          padding: 4px 8px;
           border-radius: 999px;
           background: #f3f4f6;
-          font-size: 11px;
+          border: 1px solid #e5e7eb;
+          font-size: 12px;
           cursor: pointer;
           user-select: none;
+          transition: background 0.15s, border-color 0.15s;
         }
+        .cat-pill:hover { background: #e5e7eb; }
         .cat-pill input { margin: 0; }
+        .btn:disabled { opacity: 0.45; cursor: not-allowed; }
         .dot { width: 7px; height: 7px; border-radius: 50%; display: inline-block; flex-shrink: 0; }
         .content {
           padding: 12px;
@@ -921,15 +925,15 @@
         <div class="header">
           <div class="title">
             <span>违禁词检查助手</span>
-            <span class="badge">本地无限次 · v0.2</span>
+            <span class="badge">本地离线 · 无限次</span>
           </div>
           <button class="close-btn" id="btn-close" title="关闭面板">×</button>
         </div>
         <div class="tabs">
-          <button class="tab ${activeTab === 'page' ? 'active' : ''}" data-tab="page">扫描当前网页</button>
-          <button class="tab ${activeTab === 'text' ? 'active' : ''}" data-tab="text">贴文案检查</button>
-          <button class="tab ${activeTab === 'remote' ? 'active' : ''}" data-tab="remote">词库订阅</button>
-          <button class="tab ${activeTab === 'custom' ? 'active' : ''}" data-tab="custom">自定义词库</button>
+          <button class="tab ${activeTab === 'page' ? 'active' : ''}" data-tab="page">查当前页</button>
+          <button class="tab ${activeTab === 'text' ? 'active' : ''}" data-tab="text">贴文案查</button>
+          <button class="tab ${activeTab === 'remote' ? 'active' : ''}" data-tab="remote">扩展词库</button>
+          <button class="tab ${activeTab === 'custom' ? 'active' : ''}" data-tab="custom">自己加词</button>
         </div>
         <div class="cats">${catPillsHtml}</div>
         <div class="content">${bodyHtml}</div>
@@ -1074,12 +1078,18 @@
         if (s) s.textContent = `成功拉取 ${ok}/${list.length} 个词库（共 ${totalWords.toLocaleString()} 词）✅`;
       };
 
-      shadowRoot.getElementById('btn-sync-politics')?.addEventListener('click', () => {
-        batchSync(REMOTE_PRESETS.filter((p) => p.id.includes('politics')));
-      });
-
       shadowRoot.getElementById('btn-sync-all')?.addEventListener('click', () => {
         batchSync(allSources);
+      });
+
+      shadowRoot.getElementById('btn-clear-all-remote')?.addEventListener('click', () => {
+        for (const src of allSources) {
+          delete remoteCache[src.id];
+          enabledCats.delete(src.id);
+        }
+        saveRemoteCache();
+        saveEnabledCategories();
+        renderPanel();
       });
 
       shadowRoot.getElementById('btn-add-url')?.addEventListener('click', async () => {
@@ -1165,7 +1175,7 @@
     }
   }, true);
 
-  GM_registerMenuCommand('🔍 违禁词检查（扫描网页 / 贴文案）', () => openPanel('page'));
-  GM_registerMenuCommand('🌐 订阅 GitHub 敏感词库（政治/暴恐等）', () => openPanel('remote'));
-  GM_registerMenuCommand('🧹 清除当前网页违禁词标红', clearPageHighlights);
+  GM_registerMenuCommand('🔍 违禁词检查（查网页 / 贴文案）', () => openPanel('page'));
+  GM_registerMenuCommand('📚 管理扩展词库（离线缓存）', () => openPanel('remote'));
+  GM_registerMenuCommand('🧹 清除当前网页标红', clearPageHighlights);
 })();
