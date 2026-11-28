@@ -4,89 +4,986 @@
   <meta charset="utf-8" />
   <title>Cookie 管理器</title>
   <style>
-    :root { color-scheme: light dark; --bg: #ffffff; --surface: #f8fafc; --border: #e2e8f0; --text: #0f172a; --muted: #64748b; --primary: #2563eb; --danger: #dc2626; }
-    @media (prefers-color-scheme: dark) {
-      :root { --bg: #0f172a; --surface: #1e293b; --border: #334155; --text: #f8fafc; --muted: #94a3b8; --primary: #3b82f6; --danger: #ef4444; }
+    :root {
+      color-scheme: light dark;
+      --header-bg: #0f172a;
+      --header-text: #f8fafc;
+      --header-muted: #cbd5e1;
+      --header-btn-bg: rgba(255, 255, 255, 0.1);
+      --header-btn-hover: rgba(255, 255, 255, 0.2);
+      --bg: #f8fafc;
+      --surface: #ffffff;
+      --surface-soft: #f1f5f9;
+      --surface-hover: #f1f5f9;
+      --input-bg: #ffffff;
+      --border: #e2e8f0;
+      --border-strong: #cbd5e1;
+      --text: #0f172a;
+      --muted: #475569;
+      --primary: #1d4ed8;
+      --primary-hover: #1e40af;
+      --primary-text: #1d4ed8;
+      --primary-soft: #eff6ff;
+      --danger-text: #b91c1c;
+      --danger-soft: #fef2f2;
+      --danger-soft-hover: #fee2e2;
+      --danger-border: #fecaca;
+      --danger-solid: #b91c1c;
+      --danger-solid-hover: #991b1b;
+      --tag-http-bg: #dbeafe;
+      --tag-http-text: #1e40af;
+      --tag-sec-bg: #dcfce7;
+      --tag-sec-text: #166534;
+      --tag-sess-bg: #f1f5f9;
+      --tag-sess-text: #334155;
+      --toast-bg: #0f172a;
+      --toast-text: #ffffff;
+      --shadow-sm: 0 1px 2px rgba(15, 23, 42, 0.06);
+      --shadow-md: 0 10px 26px rgba(15, 23, 42, 0.14);
+      --shadow-lg: 0 18px 42px rgba(15, 23, 42, 0.24);
+      --focus-ring: #1d4ed8;
     }
+
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --header-bg: #090e1a;
+        --header-text: #f8fafc;
+        --header-muted: #cbd5e1;
+        --header-btn-bg: rgba(255, 255, 255, 0.1);
+        --header-btn-hover: rgba(255, 255, 255, 0.18);
+        --bg: #0f172a;
+        --surface: #1e293b;
+        --surface-soft: #172033;
+        --surface-hover: #273549;
+        --input-bg: #0f172a;
+        --border: #334155;
+        --border-strong: #475569;
+        --text: #f8fafc;
+        --muted: #cbd5e1;
+        --primary: #1d4ed8;
+        --primary-hover: #1e40af;
+        --primary-text: #93c5fd;
+        --primary-soft: rgba(30, 58, 138, 0.38);
+        --danger-text: #fca5a5;
+        --danger-soft: rgba(185, 28, 28, 0.24);
+        --danger-soft-hover: rgba(185, 28, 28, 0.36);
+        --danger-border: rgba(248, 113, 113, 0.45);
+        --danger-solid: #b91c1c;
+        --danger-solid-hover: #991b1b;
+        --tag-http-bg: #1e3a8a;
+        --tag-http-text: #dbeafe;
+        --tag-sec-bg: #14532d;
+        --tag-sec-text: #dcfce7;
+        --tag-sess-bg: #334155;
+        --tag-sess-text: #e2e8f0;
+        --toast-bg: #1e293b;
+        --toast-text: #f8fafc;
+        --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.24);
+        --shadow-md: 0 12px 28px rgba(0, 0, 0, 0.42);
+        --shadow-lg: 0 20px 44px rgba(0, 0, 0, 0.56);
+        --focus-ring: #93c5fd;
+      }
+    }
+
     * { box-sizing: border-box; }
-    body { width: 460px; max-height: 580px; margin: 0; background: var(--bg); color: var(--text); font: 13px/1.45 system-ui,-apple-system,sans-serif; display: flex; flex-direction: column; }
-    header { padding: 12px 14px; border-bottom: 1px solid var(--border); background: var(--surface); }
-    .top { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
-    .host { font-weight: 600; font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-    .count { font-size: 12px; color: var(--muted); white-space: nowrap; }
-    .actions { display: flex; gap: 6px; margin-top: 8px; flex-wrap: wrap; }
-    input[type="text"], textarea, select { width: 100%; background: var(--bg); color: var(--text); border: 1px solid var(--border); border-radius: 6px; padding: 6px 8px; font: 12px/1.4 ui-monospace,SFMono-Regular,Menlo,monospace; }
-    button { background: var(--primary); color: #fff; border: none; border-radius: 6px; padding: 5px 10px; font-size: 12px; font-weight: 500; cursor: pointer; }
-    button.ghost { background: transparent; color: var(--text); border: 1px solid var(--border); }
-    button.danger { background: var(--danger); }
-    button:hover { opacity: 0.9; }
-    .search-wrap { padding: 8px 14px; border-bottom: 1px solid var(--border); }
-    .list { flex: 1; overflow-y: auto; padding: 8px 14px; display: flex; flex-direction: column; gap: 8px; }
-    details { background: var(--surface); border: 1px solid var(--border); border-radius: 8px; padding: 8px 10px; }
-    summary { cursor: pointer; display: flex; justify-content: space-between; align-items: center; gap: 8px; list-style: none; }
-    summary::-webkit-details-marker { display: none; }
-    .cname { font-weight: 600; word-break: break-all; }
-    .tags { display: flex; gap: 4px; flex-shrink: 0; }
-    .tag { font-size: 10px; padding: 1px 5px; border-radius: 4px; background: var(--border); color: var(--muted); }
-    .tag.http { background: rgba(37,99,235,0.15); color: var(--primary); }
-    .form { margin-top: 8px; display: flex; flex-direction: column; gap: 6px; border-top: 1px solid var(--border); padding-top: 8px; }
-    .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
-    .checks { display: flex; gap: 12px; font-size: 12px; color: var(--muted); }
-    .row-btns { display: flex; justify-content: flex-end; gap: 6px; margin-top: 4px; }
-    .panel { display: none; padding: 10px 14px; border-bottom: 1px solid var(--border); background: var(--surface); flex-direction: column; gap: 6px; }
-    .panel.open { display: flex; }
-    .toast { padding: 6px 14px; font-size: 12px; color: var(--primary); min-height: 28px; border-top: 1px solid var(--border); background: var(--surface); }
-    .empty { text-align: center; color: var(--muted); padding: 28px 0; }
+
+    ::selection {
+      background: rgba(29, 78, 216, 0.25);
+      color: var(--text);
+    }
+
+    @supports (corner-shape: superellipse(1.25)) {
+      .cookie-card, .menu-panel, dialog, button, input, textarea {
+        corner-shape: superellipse(1.25);
+      }
+    }
+
+    body {
+      width: 460px;
+      height: 580px;
+      margin: 0;
+      overflow: hidden;
+      background: var(--bg);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
+      font-size: 13px;
+      line-height: 1.45;
+      display: flex;
+      flex-direction: column;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    button, input, textarea {
+      font-family: inherit;
+      caret-color: var(--primary-text);
+    }
+
+    :focus-visible {
+      outline: 2px solid var(--focus-ring);
+      outline-offset: 2px;
+    }
+
+    /* 顶栏（家族统一深石板风） */
+    .header {
+      flex-shrink: 0;
+      padding: 11px 14px;
+      background: var(--header-bg);
+      color: var(--header-text);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .header-left {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      min-width: 0;
+      flex: 1;
+    }
+
+    .host {
+      font-weight: 600;
+      font-size: 14px;
+      color: var(--header-text);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      min-width: 0;
+    }
+
+    .proto-badge {
+      flex-shrink: 0;
+      font-size: 11px;
+      font-weight: 600;
+      padding: 1px 7px;
+      border-radius: 999px;
+      background: rgba(22, 163, 74, 0.22);
+      color: #86efac;
+      letter-spacing: 0.02em;
+    }
+
+    .proto-badge.http {
+      background: rgba(217, 119, 6, 0.24);
+      color: #fde68a;
+    }
+
+    .proto-badge.hidden { display: none; }
+
+    .header-right {
+      flex-shrink: 0;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .count {
+      font-size: 12px;
+      color: var(--header-muted);
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+    }
+
+    .icon-btn {
+      width: 28px;
+      height: 28px;
+      padding: 0;
+      border-radius: 7px;
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      background: var(--header-btn-bg);
+      color: var(--header-text);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      transition: background 0.15s, transform 0.12s;
+    }
+
+    .icon-btn:hover:not(:disabled) { background: var(--header-btn-hover); }
+    .icon-btn:active:not(:disabled) { transform: translateY(1px) scale(0.97); }
+    .icon-btn:disabled { opacity: 0.45; cursor: not-allowed; }
+
+    /* 单行工具栏 */
+    .toolbar {
+      flex-shrink: 0;
+      position: relative;
+      padding: 9px 12px;
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .split-group {
+      position: relative;
+      display: inline-flex;
+      align-items: stretch;
+    }
+
+    button.btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 5px;
+      height: 30px;
+      padding: 0 11px;
+      border-radius: 7px;
+      border: 1px solid var(--border-strong);
+      background: var(--surface);
+      color: var(--text);
+      font-size: 12px;
+      font-weight: 500;
+      white-space: nowrap;
+      cursor: pointer;
+      transition: background 0.15s, border-color 0.15s, transform 0.12s, box-shadow 0.15s;
+    }
+
+    button.btn:hover:not(:disabled) { background: var(--surface-hover); }
+    button.btn:active:not(:disabled) { transform: translateY(1px) scale(0.985); }
+    button.btn:disabled { opacity: 0.45; cursor: not-allowed; }
+
+    button.btn.primary {
+      background: var(--primary);
+      border-color: var(--primary);
+      color: #ffffff;
+      font-weight: 600;
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.18), var(--shadow-sm);
+    }
+
+    button.btn.primary:hover:not(:disabled) {
+      background: var(--primary-hover);
+      border-color: var(--primary-hover);
+    }
+
+    .split-main {
+      border-top-right-radius: 0 !important;
+      border-bottom-right-radius: 0 !important;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .split-arrow {
+      padding: 0 7px !important;
+      border-top-left-radius: 0 !important;
+      border-bottom-left-radius: 0 !important;
+      border-left: 1px solid rgba(255, 255, 255, 0.25) !important;
+    }
+
+    button.btn.danger-soft {
+      background: var(--danger-soft);
+      border-color: var(--danger-border);
+      color: var(--danger-text);
+    }
+
+    button.btn.danger-soft:hover:not(:disabled) {
+      background: var(--danger-soft-hover);
+    }
+
+    button.btn.danger-solid {
+      background: var(--danger-solid);
+      border-color: var(--danger-solid);
+      color: #ffffff;
+      font-weight: 600;
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.15), var(--shadow-sm);
+    }
+
+    button.btn.danger-solid:hover:not(:disabled) {
+      background: var(--danger-solid-hover);
+      border-color: var(--danger-solid-hover);
+    }
+
+    .ml-auto { margin-left: auto; }
+
+    /* 下拉动作菜单 */
+    .menu-panel {
+      position: absolute;
+      top: calc(100% + 6px);
+      left: 0;
+      z-index: 40;
+      width: 288px;
+      padding: 6px;
+      background: var(--surface);
+      border: 1px solid var(--border-strong);
+      border-radius: 10px;
+      box-shadow: var(--shadow-md);
+      display: none;
+      flex-direction: column;
+      gap: 2px;
+    }
+
+    .menu-panel.open { display: flex; }
+
+    .menu-item {
+      width: 100%;
+      text-align: left;
+      border: none;
+      background: transparent;
+      color: var(--text);
+      padding: 7px 9px;
+      border-radius: 7px;
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      gap: 1px;
+      transition: background 0.12s;
+    }
+
+    .menu-item:hover:not(:disabled) { background: var(--surface-hover); }
+    .menu-item:disabled { opacity: 0.45; cursor: not-allowed; }
+    .menu-item-title { font-size: 12px; font-weight: 600; color: var(--text); }
+    .menu-item-sub { font-size: 11px; color: var(--muted); }
+
+    .menu-sep {
+      height: 1px;
+      background: var(--border);
+      margin: 4px 6px;
+    }
+
+    /* 搜索栏 */
+    .search-bar {
+      flex-shrink: 0;
+      padding: 8px 12px;
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .search-label {
+      flex-shrink: 0;
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--muted);
+    }
+
+    .search-input-wrap {
+      position: relative;
+      flex: 1;
+      min-width: 0;
+      display: flex;
+      align-items: center;
+    }
+
+    .search-input-wrap input {
+      width: 100%;
+      height: 30px;
+      padding: 4px 28px 4px 10px;
+      background: var(--input-bg);
+      color: var(--text);
+      border: 1px solid var(--border-strong);
+      border-radius: 7px;
+      font-size: 12px;
+      outline: none;
+      transition: border-color 0.15s;
+    }
+
+    .search-input-wrap input:focus { border-color: var(--focus-ring); }
+    .search-input-wrap input:disabled { opacity: 0.5; cursor: not-allowed; }
+
+    /* 去掉原生 search 清空叉号避免双叉 */
+    .search-input-wrap input::-webkit-search-cancel-button { display: none; }
+
+    .search-clear {
+      position: absolute;
+      right: 5px;
+      width: 20px;
+      height: 20px;
+      padding: 0;
+      border: none;
+      border-radius: 5px;
+      background: transparent;
+      color: var(--muted);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+    }
+
+    .search-clear.visible { display: inline-flex; }
+    .search-clear:hover { background: var(--surface-hover); color: var(--text); }
+
+    /* 主列表区 */
+    .list {
+      flex: 1;
+      min-height: 0;
+      overflow-y: auto;
+      overscroll-behavior: contain;
+      padding: 10px 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .list::-webkit-scrollbar { width: 6px; }
+    .list::-webkit-scrollbar-track { background: transparent; }
+    .list::-webkit-scrollbar-thumb {
+      background: var(--border-strong);
+      border-radius: 999px;
+    }
+
+    /* Cookie 卡片：外圆角 12px，padding 10px，内圆角 6px */
+    .cookie-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 10px 12px;
+      transition: border-color 0.15s, box-shadow 0.15s;
+      box-shadow: var(--shadow-sm);
+    }
+
+    .cookie-card:hover { border-color: var(--border-strong); }
+    .cookie-card[open] {
+      border-color: var(--primary);
+      box-shadow: 0 4px 14px rgba(29, 78, 216, 0.12);
+    }
+
+    summary.cookie-sum {
+      list-style: none;
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      user-select: none;
+    }
+
+    summary.cookie-sum::-webkit-details-marker { display: none; }
+
+    .sum-top {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      min-width: 0;
+    }
+
+    .chevron {
+      flex-shrink: 0;
+      color: var(--muted);
+      transition: transform 0.18s cubic-bezier(0.2, 0.8, 0.2, 1), color 0.15s;
+    }
+
+    .cookie-card[open] .chevron {
+      transform: rotate(90deg);
+      color: var(--primary-text);
+    }
+
+    .cname {
+      font-weight: 600;
+      font-size: 13px;
+      color: var(--text);
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      min-width: 0;
+      flex: 1;
+    }
+
+    .tags {
+      flex-shrink: 0;
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+    }
+
+    .tag {
+      font-size: 11px;
+      font-weight: 500;
+      padding: 1px 6px;
+      border-radius: 999px;
+      white-space: nowrap;
+    }
+
+    .tag.http { background: var(--tag-http-bg); color: var(--tag-http-text); }
+    .tag.sec { background: var(--tag-sec-bg); color: var(--tag-sec-text); }
+    .tag.sess { background: var(--tag-sess-bg); color: var(--tag-sess-text); }
+
+    .quick-copy {
+      flex-shrink: 0;
+      width: 24px;
+      height: 24px;
+      padding: 0;
+      border: 1px solid transparent;
+      border-radius: 6px;
+      background: transparent;
+      color: var(--muted);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      opacity: 0.72;
+      transition: opacity 0.15s, background 0.15s, color 0.15s;
+    }
+
+    .cookie-card:hover .quick-copy,
+    .quick-copy:focus-visible {
+      opacity: 1;
+    }
+
+    .quick-copy:hover {
+      background: var(--primary-soft);
+      color: var(--primary-text);
+      border-color: var(--border);
+    }
+
+    .sum-preview {
+      padding-left: 20px;
+      font-size: 12px;
+      color: var(--muted);
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .cookie-card[open] .sum-preview { display: none; }
+
+    /* 展开表单 */
+    .form {
+      margin-top: 10px;
+      padding-top: 10px;
+      border-top: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .field {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      min-width: 0;
+    }
+
+    .field label {
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--muted);
+    }
+
+    .field input[type="text"],
+    .field textarea {
+      width: 100%;
+      background: var(--input-bg);
+      color: var(--text);
+      border: 1px solid var(--border-strong);
+      border-radius: 6px;
+      padding: 6px 8px;
+      font-size: 12px;
+      line-height: 1.45;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      overflow-wrap: anywhere;
+      transition: border-color 0.15s;
+    }
+
+    .field textarea {
+      resize: vertical;
+      min-height: 54px;
+      max-height: 160px;
+    }
+
+    .field input[type="text"]:focus,
+    .field textarea:focus {
+      outline: none;
+      border-color: var(--focus-ring);
+    }
+
+    .field input[type="text"]:disabled {
+      background: var(--surface-soft);
+      color: var(--muted);
+      cursor: not-allowed;
+    }
+
+    .grid2 {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+    }
+
+    .meta-strip {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px 14px;
+      padding: 6px 8px;
+      border-radius: 6px;
+      background: var(--surface-soft);
+      font-size: 11px;
+      color: var(--muted);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .checks {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 14px;
+      padding: 2px 0;
+    }
+
+    .check-label {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 12px;
+      color: var(--text);
+      cursor: pointer;
+    }
+
+    .check-label input[type="checkbox"] {
+      width: 14px;
+      height: 14px;
+      margin: 0;
+      accent-color: var(--primary);
+      cursor: pointer;
+    }
+
+    .row-btns {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding-top: 4px;
+    }
+
+    .row-btns-right {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    /* 空状态与错误态 */
+    .empty-state {
+      margin: auto 0;
+      padding: 28px 20px;
+      text-align: center;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .empty-icon {
+      width: 40px;
+      height: 40px;
+      border-radius: 10px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      color: var(--muted);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      margin-bottom: 2px;
+    }
+
+    .empty-title {
+      font-size: 14px;
+      font-weight: 600;
+      color: var(--text);
+    }
+
+    .empty-desc {
+      font-size: 12px;
+      color: var(--muted);
+      max-width: 340px;
+      line-height: 1.55;
+      text-wrap: pretty;
+    }
+
+    .empty-actions {
+      margin-top: 6px;
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      justify-content: center;
+    }
+
+    /* 原生 <dialog> 居中弹窗（不挤压列表） */
+    dialog.modal {
+      width: 416px;
+      max-width: calc(100vw - 24px);
+      padding: 0;
+      border: 1px solid var(--border-strong);
+      border-radius: 14px;
+      background: var(--surface);
+      color: var(--text);
+      box-shadow: var(--shadow-lg);
+    }
+
+    dialog.modal::backdrop {
+      background: rgba(15, 23, 42, 0.56);
+    }
+
+    .modal-head {
+      padding: 12px 14px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .modal-title {
+      font-size: 14px;
+      font-weight: 600;
+      color: var(--text);
+    }
+
+    .modal-close {
+      width: 26px;
+      height: 26px;
+      padding: 0;
+      border: none;
+      border-radius: 6px;
+      background: transparent;
+      color: var(--muted);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+    }
+
+    .modal-close:hover { background: var(--surface-hover); color: var(--text); }
+
+    .modal-body {
+      padding: 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .modal-hint {
+      font-size: 12px;
+      color: var(--muted);
+      background: var(--surface-soft);
+      padding: 7px 10px;
+      border-radius: 6px;
+      line-height: 1.5;
+    }
+
+    .modal-foot {
+      padding: 10px 14px;
+      border-top: 1px solid var(--border);
+      background: var(--surface-soft);
+      display: flex;
+      justify-content: flex-end;
+      gap: 8px;
+    }
+
+    /* 静态底部栏（对齐扩展管理器） */
+    .footer {
+      flex-shrink: 0;
+      height: 28px;
+      padding: 0 12px;
+      border-top: 1px solid var(--border);
+      background: var(--surface);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 11px;
+      color: var(--muted);
+    }
+
+    /* 居中自动淡出悬浮胶囊 */
+    .toast {
+      position: fixed;
+      bottom: 36px;
+      left: 50%;
+      transform: translateX(-50%) translateY(6px);
+      z-index: 60;
+      max-width: 420px;
+      padding: 8px 14px;
+      border-radius: 10px;
+      background: var(--toast-bg);
+      color: var(--toast-text);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      box-shadow: var(--shadow-md);
+      font-size: 12px;
+      line-height: 1.45;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.18s ease-out, transform 0.18s ease-out;
+    }
+
+    .toast.show {
+      opacity: 1;
+      pointer-events: auto;
+      transform: translateX(-50%) translateY(0);
+    }
+
+    .toast.error {
+      background: #991b1b;
+      color: #ffffff;
+      border-color: #f87171;
+      cursor: pointer;
+    }
+
+    .toast.warn {
+      background: #92400e;
+      color: #ffffff;
+      border-color: #fbbf24;
+      cursor: pointer;
+    }
   </style>
 </head>
 <body>
-  <header>
-    <div class="top">
-      <div class="host" id="host">读取当前标签页...</div>
-      <div class="count" id="count"></div>
+  <header class="header">
+    <div class="header-left">
+      <div class="host" id="host">正在读取当前网页...</div>
+      <span class="proto-badge hidden" id="proto-badge"></span>
     </div>
-    <div class="actions">
-      <button id="btn-copy-header" title="复制标准 Cookie 文本 (a=1; b=2)，适合粘贴到脚本、curl 或第三方工具">一键复制全部</button>
-      <button class="ghost" id="btn-export" title="导出为 JSON 格式，方便导入到其他浏览器或兼容 EditThisCookie">备份导出</button>
-      <button class="ghost" id="btn-copy-netscape" title="复制 Netscape (cookies.txt) 格式，适合 yt-dlp 等下载工具">下载器格式</button>
-      <button class="ghost" id="btn-add">+ 新增</button>
-      <button class="ghost" id="btn-import" title="粘贴之前导出的 JSON 恢复登录态">恢复导入</button>
-      <button class="danger" id="btn-clear">清空本站</button>
+    <div class="header-right">
+      <div class="count" id="count"></div>
+      <button class="icon-btn" id="btn-refresh" type="button" title="重新读取当前网页 Cookie" aria-label="刷新列表">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M21 12a9 9 0 1 1-2.64-6.36" />
+          <polyline points="21 3 21 9 15 9" />
+        </svg>
+      </button>
     </div>
   </header>
 
-  <div class="panel" id="add-panel">
-    <div style="font-weight:600;">新增一条 Cookie</div>
-    <div class="grid2">
-      <input type="text" id="new-name" placeholder="名称 (Name)" />
-      <input type="text" id="new-path" placeholder="路径 (默认 /)" value="/" />
+  <div class="toolbar">
+    <div class="split-group">
+      <button class="btn primary split-main" id="btn-copy-primary" type="button" title="复制标准请求头文本（a=1; b=2）到剪贴板">
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <rect x="9" y="9" width="13" height="13" rx="2" />
+          <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1" />
+        </svg>
+        <span id="btn-copy-label">复制全部</span>
+      </button>
+      <button class="btn primary split-arrow" id="btn-more-menu" type="button" aria-haspopup="menu" aria-expanded="false" aria-label="更多导出与恢复选项">
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <polyline points="6 9 12 15 18 9" />
+        </svg>
+      </button>
+
+      <div class="menu-panel" id="export-menu" role="menu">
+        <button class="menu-item" id="menu-copy-header" type="button" role="menuitem">
+          <span class="menu-item-title" id="menu-copy-header-title">复制全部文本（请求头格式）</span>
+          <span class="menu-item-sub">生成 a=1; b=2 文本，适合脚本或接口调试</span>
+        </button>
+        <button class="menu-item" id="menu-copy-json" type="button" role="menuitem">
+          <span class="menu-item-title" id="menu-copy-json-title">复制备份（JSON 格式）</span>
+          <span class="menu-item-sub">复制到剪贴板，兼容 EditThisCookie 备份恢复</span>
+        </button>
+        <button class="menu-item" id="menu-copy-netscape" type="button" role="menuitem">
+          <span class="menu-item-title" id="menu-copy-netscape-title">复制下载器格式（cookies.txt）</span>
+          <span class="menu-item-sub">复制到剪贴板，供 yt-dlp 等下载工具使用</span>
+        </button>
+        <div class="menu-sep"></div>
+        <button class="menu-item" id="menu-import" type="button" role="menuitem">
+          <span class="menu-item-title">从备份恢复登录状态</span>
+          <span class="menu-item-sub">粘贴之前复制的 JSON 备份，写回当前网站</span>
+        </button>
+      </div>
     </div>
-    <textarea id="new-value" rows="2" placeholder="内容 (Value)"></textarea>
-    <div class="checks">
-      <label title="开启后网页脚本无法读取，更安全"><input type="checkbox" id="new-http" /> 登录保护 (HttpOnly)</label>
-      <label title="仅在 HTTPS 加密网站下发送"><input type="checkbox" id="new-secure" checked /> 仅 HTTPS</label>
-    </div>
-    <div class="row-btns">
-      <button class="ghost" id="btn-add-cancel">取消</button>
-      <button id="btn-add-save">保存新增</button>
+
+    <button class="btn" id="btn-add" type="button">
+      <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <line x1="12" y1="5" x2="12" y2="19" />
+        <line x1="5" y1="12" x2="19" y2="12" />
+      </svg>
+      <span>新增</span>
+    </button>
+
+    <button class="btn danger-soft ml-auto" id="btn-clear" type="button" title="删除当前网站全部 Cookie（会退出登录）">
+      <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <polyline points="3 6 5 6 21 6" />
+        <path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6" />
+        <path d="M10 11v6" />
+        <path d="M14 11v6" />
+      </svg>
+      <span id="btn-clear-label">清空当前网站</span>
+    </button>
+  </div>
+
+  <div class="search-bar">
+    <label class="search-label" for="search">筛选</label>
+    <div class="search-input-wrap">
+      <input type="search" id="search" placeholder="按名称、内容或域名查找，如 session" autofocus />
+      <button class="search-clear" id="btn-search-clear" type="button" title="清空搜索关键词" aria-label="清空搜索">
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <line x1="18" y1="6" x2="6" y2="18" />
+          <line x1="6" y1="6" x2="18" y2="18" />
+        </svg>
+      </button>
     </div>
   </div>
 
-  <div class="panel" id="import-panel">
-    <div style="font-weight:600;">粘贴备份数据（兼容 EditThisCookie 导出的 JSON）</div>
-    <textarea id="import-json" rows="4" placeholder='[{"name":"foo","value":"bar"}]'></textarea>
-    <div class="row-btns">
-      <button class="ghost" id="btn-import-cancel">取消</button>
-      <button id="btn-import-run">开始导入</button>
+  <main class="list" id="list"></main>
+
+  <footer class="footer">
+    <span id="footer-left">纯本地离线运行 · 数据不离开本机</span>
+    <span id="footer-right">零后台常驻</span>
+  </footer>
+
+  <!-- 新增 Cookie 弹窗 -->
+  <dialog class="modal" id="dialog-add" aria-labelledby="dialog-add-title">
+    <div class="modal-head">
+      <span class="modal-title" id="dialog-add-title">新增 Cookie</span>
+      <button class="modal-close" type="button" data-close-dialog="dialog-add" aria-label="关闭窗口">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <line x1="18" y1="6" x2="6" y2="18" />
+          <line x1="6" y1="6" x2="18" y2="18" />
+        </svg>
+      </button>
     </div>
-  </div>
+    <div class="modal-body">
+      <div class="grid2">
+        <div class="field">
+          <label for="new-name">名称（必填）</label>
+          <input type="text" id="new-name" placeholder="例如：session_id" />
+        </div>
+        <div class="field">
+          <label for="new-path">生效路径</label>
+          <input type="text" id="new-path" placeholder="默认 /（全站生效）" value="/" />
+        </div>
+      </div>
+      <div class="field">
+        <label for="new-value">内容（值）</label>
+        <textarea id="new-value" rows="3" placeholder="粘贴或输入对应的值"></textarea>
+      </div>
+      <div class="checks">
+        <label class="check-label" title="开启后网页脚本无法读取，更安全">
+          <input type="checkbox" id="new-http" />
+          <span>登录保护（HttpOnly）</span>
+        </label>
+        <label class="check-label" title="仅在 HTTPS 加密网站下发送">
+          <input type="checkbox" id="new-secure" checked />
+          <span>仅 HTTPS</span>
+        </label>
+      </div>
+    </div>
+    <div class="modal-foot">
+      <button class="btn" type="button" data-close-dialog="dialog-add">取消</button>
+      <button class="btn primary" id="btn-add-save" type="button">添加</button>
+    </div>
+  </dialog>
 
-  <div class="search-wrap">
-    <input type="text" id="search" placeholder="搜索 Cookie 名称、值或域名..." />
-  </div>
+  <!-- 从备份恢复弹窗 -->
+  <dialog class="modal" id="dialog-import" aria-labelledby="dialog-import-title">
+    <div class="modal-head">
+      <span class="modal-title" id="dialog-import-title">从备份恢复登录状态</span>
+      <button class="modal-close" type="button" data-close-dialog="dialog-import" aria-label="关闭窗口">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <line x1="18" y1="6" x2="6" y2="18" />
+          <line x1="6" y1="6" x2="18" y2="18" />
+        </svg>
+      </button>
+    </div>
+    <div class="modal-body">
+      <div class="modal-hint">导入会覆盖同名条目；遇到单条格式不兼容会自动跳过并汇总提醒，完成后刷新网页即可生效。</div>
+      <div class="field">
+        <label for="import-json">备份内容（JSON 格式，兼容 EditThisCookie）</label>
+        <textarea id="import-json" rows="6" placeholder="在此粘贴通过“复制备份（JSON 格式）”复制的内容"></textarea>
+      </div>
+    </div>
+    <div class="modal-foot">
+      <button class="btn" type="button" data-close-dialog="dialog-import">取消</button>
+      <button class="btn primary" id="btn-import-run" type="button">确认导入</button>
+    </div>
+  </dialog>
 
-  <div class="list" id="list"></div>
-  <div class="toast" id="toast">就绪</div>
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
   <script src="popup.js"></script>
 </body>

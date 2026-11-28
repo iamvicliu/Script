@@ -57,7 +57,7 @@
 | 扩展 | 用途 | 最后更新 | 目录 |
 | --- | --- | --- | --- |
 | 扩展管理器 - 极简筛选与分组 | 一键筛选开启中/已关闭/本地开发扩展，支持实时搜索、置顶收藏、场景分组跨设备云同步（`chrome.storage.sync`）与批量开关/安全卸载 | 2026-11-29 | [说明](Chrome-extensions/extension-manager-mv3/README.md) · [查看目录](Chrome-extensions/extension-manager-mv3/) |
-| Cookie 管理器（极简离线版） | 纯本地查看、搜索、编辑、新增、删除与导入导出当前站点 Cookie（完整支持 `HttpOnly`），支持一键复制全部与多格式导出 | 2026-11-29 | [说明](Chrome-extensions/cookie-manager-mv3/README.md) · [查看目录](Chrome-extensions/cookie-manager-mv3/) |
+| Cookie 管理器（极简离线版） | 纯本地查看、搜索、编辑、新增、清理与剪贴板备份恢复当前网站 Cookie（完整支持 `HttpOnly`），支持一键复制全部与下载器格式 | 2026-11-29 | [说明](Chrome-extensions/cookie-manager-mv3/README.md) · [查看目录](Chrome-extensions/cookie-manager-mv3/) |
 
 # 服务器运维
 
