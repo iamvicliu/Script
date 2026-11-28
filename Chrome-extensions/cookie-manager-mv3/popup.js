@@ -79,7 +79,7 @@ function formatFriendlyError(err, actionName, itemName = '') {
     return `${actionName}失败：以 __Host- 或 __Secure- 开头的保护型名称要求必须勾选“仅 HTTPS”（__Host- 还要求路径为 / 且不可改域名）。${safeNotice}请核对设置后重试。`;
   }
   if (lower.includes('secure') && currentProtocol !== 'https:') {
-    return `${actionName}失败：当前是普通 HTTP 网页，不支持设置仅限 HTTPS 的保护字段。${safeNotice}请取消勾选“仅 HTTPS”后重试。`;
+    return `${actionName}失败：当前是普通未加密（HTTP）网页，不能勾选“仅 HTTPS”。${safeNotice}请取消勾选后重试。`;
   }
   if (lower.includes('domain') || lower.includes('host')) {
     return `${actionName}失败：填写的生效域名与当前网站不匹配，浏览器出于安全限制拦截了写入。${safeNotice}请改回当前网站域名或留空重试。`;
@@ -185,8 +185,8 @@ function updateToolbarLabels(filtered) {
     $('btn-copy-primary').disabled = total === 0;
   }
 
-  $('menu-copy-header-title').textContent = `复制全部文本（${total} 条，请求头格式）`;
-  $('menu-copy-json-title').textContent = `复制备份（${total} 条，JSON 格式）`;
+  $('menu-copy-header-title').textContent = `复制单行文本（${total} 条，a=1; b=2）`;
+  $('menu-copy-json-title').textContent = `复制完整备份（${total} 条，JSON 格式）`;
   $('menu-copy-netscape-title').textContent = `复制下载器格式（${total} 条，cookies.txt）`;
 }
 
@@ -335,18 +335,21 @@ function createCookieCard(c) {
   const domIn = document.createElement('input');
   domIn.type = 'text';
   domIn.value = c.domain || '';
-  if (c.hostOnly) domIn.disabled = true;
+  if (c.hostOnly) {
+    domIn.disabled = true;
+    domIn.title = '此条仅对当前完整域名生效，浏览器不允许修改域名';
+  }
   grid.appendChild(createField(
-    '生效域名（Domain）',
+    '生效域名',
     domIn,
-    c.hostOnly ? '仅当前域名，不可修改' : ''
+    c.hostOnly ? '仅本站，不可改' : ''
   ));
 
   const pathIn = document.createElement('input');
   pathIn.type = 'text';
   pathIn.value = c.path || '/';
   pathIn.placeholder = '/';
-  grid.appendChild(createField('生效路径（Path）', pathIn));
+  grid.appendChild(createField('生效路径', pathIn));
 
   form.appendChild(grid);
 
@@ -427,7 +430,7 @@ function createCookieCard(c) {
         storeId: c.storeId || currentStoreId
       });
       if (!removed) {
-        showToast(`删除「${c.name}」失败：浏览器未找到或拒绝移除该条 Cookie。原列表不变，请点击右上角刷新重试。`, 'error');
+        showToast(`删除「${c.name}」失败：浏览器未找到或拒绝移除这条 Cookie。原有列表未改动，请点击右上角刷新重试。`, 'error');
         return;
       }
       openKeys.delete(key);
@@ -541,7 +544,7 @@ function renderList({ preserveScroll = false } = {}) {
         { tag: 'line', attrs: { x1: 12, y1: 16, x2: '12.01', y2: 16 } }
       ],
       title: '当前页面暂不支持查看 Cookie',
-      desc: '浏览器内置设置页或扩展管理页不会存放网站 Cookie，请切换到普通网页后再打开本面板。'
+      desc: '浏览器内置设置页或扩展管理页不会存放网站 Cookie，请切换到普通网页后再打开本扩展。'
     }));
     return;
   }
@@ -705,7 +708,7 @@ function copyHeaderCookies(list, label) {
     return;
   }
   const headerStr = list.map((c) => `${c.name}=${c.value}`).join('; ');
-  copyToClipboard(headerStr, `已复制${label}共 ${list.length} 条 Cookie（请求头文本），可直接粘贴使用`);
+  copyToClipboard(headerStr, `已复制${label}共 ${list.length} 条 Cookie，可直接粘贴使用`);
 }
 
 function copyJsonCookies() {
@@ -713,7 +716,7 @@ function copyJsonCookies() {
     showToast('当前网站暂无 Cookie，无需导出');
     return;
   }
-  copyToClipboard(JSON.stringify(allCookies, null, 2), `已复制全部 ${allCookies.length} 条备份数据（JSON 格式）`);
+  copyToClipboard(JSON.stringify(allCookies, null, 2), `已复制全部 ${allCookies.length} 条完整备份（JSON 格式），可随时粘贴恢复`);
 }
 
 function copyNetscapeCookies() {
@@ -728,7 +731,7 @@ function copyNetscapeCookies() {
     const exp = c.expirationDate ? Math.floor(c.expirationDate) : 0;
     lines.push([c.domain, includeSub, c.path || '/', secure, exp, c.name, c.value].join('\t'));
   }
-  copyToClipboard(lines.join('\n'), `已复制全部 ${allCookies.length} 条（下载器 cookies.txt 格式）`);
+  copyToClipboard(lines.join('\n'), `已复制全部 ${allCookies.length} 条下载器格式，粘贴保存为 cookies.txt 即可使用`);
 }
 
 // 事件绑定
@@ -751,7 +754,7 @@ $('btn-search-clear').onclick = () => {
 $('btn-copy-primary').onclick = () => {
   const kw = $('search').value.trim();
   const list = getFilteredCookies();
-  copyHeaderCookies(list, kw ? '筛选出的' : '当前网站');
+  copyHeaderCookies(list, kw ? '搜索到的' : '当前网站');
 };
 
 $('btn-more-menu').onclick = (e) => {
@@ -830,7 +833,7 @@ $('btn-add-save').onclick = async () => {
 
     const created = await chrome.cookies.set(payload);
     if (!created) {
-      showToast('添加失败：浏览器拒绝写入该 Cookie（请检查名称或“仅 HTTPS”设置）。已有数据完好未改动。', 'error');
+      showToast('新增失败：浏览器拒绝写入这条 Cookie，原有数据完好未改动。请检查名称或“仅 HTTPS”设置后重试。', 'error');
       return;
     }
 
@@ -850,7 +853,7 @@ $('btn-import-run').onclick = async () => {
   }
   const rawText = $('import-json').value.trim();
   if (!rawText) {
-    showToast('请先粘贴备份内容再点击导入，当前网站登录态未改动。', 'warn');
+    showToast('请先粘贴备份内容再点击恢复，当前网站登录状态未改动。', 'warn');
     $('import-json').focus();
     return;
   }
@@ -859,18 +862,18 @@ $('btn-import-run').onclick = async () => {
   try {
     arr = JSON.parse(rawText);
   } catch (_) {
-    showToast('无法识别粘贴的备份内容：请确认复制的是“复制备份（JSON 格式）”或 EditThisCookie 生成的完整内容（以 [ 开头、] 结尾）。原有数据未改动。', 'error');
+    showToast('无法识别粘贴的内容：请确认贴入的是完整的 JSON 备份（以 [ 开头、] 结尾）。原有数据完好未改动，请重新复制后重试。', 'error');
     return;
   }
 
   if (!Array.isArray(arr)) {
-    showToast('备份内容结构不对（应为方括号 [...] 包裹的列表）。原有数据完好未改动，请重新复制备份后再导入。', 'error');
+    showToast('这份备份格式不对（需要以 [ 开头、] 结尾的完整列表）。原有数据完好未改动，请重新复制备份后再试。', 'error');
     return;
   }
 
   const validItems = arr.filter((item) => item && typeof item.name === 'string' && item.name.trim());
   if (!validItems.length) {
-    showToast('备份里没有找到可恢复的 Cookie。当前网站登录态未改动，请核对备份内容是否完整。', 'warn');
+    showToast('备份里没有找到可恢复的 Cookie，当前网站登录状态未改动。请核对备份内容是否完整。', 'warn');
     return;
   }
 
@@ -910,7 +913,7 @@ $('btn-import-run').onclick = async () => {
   }
 
   if (ok === 0) {
-    showToast(`未能写入任何 Cookie（共跳过 ${skipped} 条，可能是备份域名与当前网站不匹配或缺少 HTTPS）。当前网站数据完好未改动。`, 'error');
+    showToast(`未能写入任何 Cookie（共跳过 ${skipped} 条，通常是备份域名与当前网站不匹配或缺少 HTTPS）。当前网站数据完好未改动，请确认当前打开的是对应网站后再重试。`, 'error');
     return;
   }
 

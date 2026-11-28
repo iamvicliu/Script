@@ -220,6 +220,7 @@
       position: relative;
       display: inline-flex;
       align-items: stretch;
+      border-radius: 7px;
     }
 
     button.btn {
@@ -268,6 +269,28 @@
       border-top-left-radius: 0 !important;
       border-bottom-left-radius: 0 !important;
       border-left: 1px solid rgba(255, 255, 255, 0.25) !important;
+    }
+
+    .split-group:has(> button:focus-visible) {
+      outline: 2px solid var(--focus-ring);
+      outline-offset: 2px;
+    }
+
+    .split-group > button:focus-visible {
+      outline: none;
+    }
+
+    .split-arrow svg {
+      transition: transform 0.16s ease;
+    }
+
+    .split-arrow[aria-expanded="true"] {
+      background: var(--primary-hover);
+      border-color: var(--primary-hover);
+    }
+
+    .split-arrow[aria-expanded="true"] svg {
+      transform: rotate(180deg);
     }
 
     button.btn.danger-soft {
@@ -843,7 +866,7 @@
 
   <div class="toolbar">
     <div class="split-group">
-      <button class="btn primary split-main" id="btn-copy-primary" type="button" title="复制标准请求头文本（a=1; b=2）到剪贴板">
+      <button class="btn primary split-main" id="btn-copy-primary" type="button" title="复制全部 Cookie（a=1; b=2 单行文本）到剪贴板">
         <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
           <rect x="9" y="9" width="13" height="13" rx="2" />
           <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1" />
@@ -858,16 +881,16 @@
 
       <div class="menu-panel" id="export-menu" role="menu">
         <button class="menu-item" id="menu-copy-header" type="button" role="menuitem">
-          <span class="menu-item-title" id="menu-copy-header-title">复制全部文本（请求头格式）</span>
-          <span class="menu-item-sub">生成 a=1; b=2 文本，适合脚本或接口调试</span>
+          <span class="menu-item-title" id="menu-copy-header-title">复制单行文本（a=1; b=2）</span>
+          <span class="menu-item-sub">适合填进脚本、命令行或网页请求头</span>
         </button>
         <button class="menu-item" id="menu-copy-json" type="button" role="menuitem">
-          <span class="menu-item-title" id="menu-copy-json-title">复制备份（JSON 格式）</span>
-          <span class="menu-item-sub">复制到剪贴板，兼容 EditThisCookie 备份恢复</span>
+          <span class="menu-item-title" id="menu-copy-json-title">复制完整备份（JSON 格式）</span>
+          <span class="menu-item-sub">含完整登录属性，可用于本扩展或其他工具恢复</span>
         </button>
         <button class="menu-item" id="menu-copy-netscape" type="button" role="menuitem">
           <span class="menu-item-title" id="menu-copy-netscape-title">复制下载器格式（cookies.txt）</span>
-          <span class="menu-item-sub">复制到剪贴板，供 yt-dlp 等下载工具使用</span>
+          <span class="menu-item-sub">粘贴保存为文件，供 yt-dlp 等下载工具使用</span>
         </button>
         <div class="menu-sep"></div>
         <button class="menu-item" id="menu-import" type="button" role="menuitem">
@@ -897,9 +920,9 @@
   </div>
 
   <div class="search-bar">
-    <label class="search-label" for="search">筛选</label>
+    <label class="search-label" for="search">搜索</label>
     <div class="search-input-wrap">
-      <input type="search" id="search" placeholder="按名称、内容或域名查找，如 session" autofocus />
+      <input type="search" id="search" placeholder="搜索名称、内容或域名，例如 session" autofocus />
       <button class="search-clear" id="btn-search-clear" type="button" title="清空搜索关键词" aria-label="清空搜索">
         <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
           <line x1="18" y1="6" x2="6" y2="18" />
@@ -912,8 +935,8 @@
   <main class="list" id="list"></main>
 
   <footer class="footer">
-    <span id="footer-left">纯本地离线运行 · 数据不离开本机</span>
-    <span id="footer-right">零后台常驻</span>
+    <span id="footer-left">纯本地离线 · 不联网不上传</span>
+    <span id="footer-right">关闭即停，不占后台</span>
   </footer>
 
   <!-- 新增 Cookie 弹窗 -->
@@ -955,7 +978,7 @@
     </div>
     <div class="modal-foot">
       <button class="btn" type="button" data-close-dialog="dialog-add">取消</button>
-      <button class="btn primary" id="btn-add-save" type="button">添加</button>
+      <button class="btn primary" id="btn-add-save" type="button">确认新增</button>
     </div>
   </dialog>
 
@@ -971,15 +994,15 @@
       </button>
     </div>
     <div class="modal-body">
-      <div class="modal-hint">导入会覆盖同名条目；遇到单条格式不兼容会自动跳过并汇总提醒，完成后刷新网页即可生效。</div>
+      <div class="modal-hint">同名条目会被新内容覆盖；遇到不兼容的单条会自动跳过并提醒，完成后刷新网页即可生效。</div>
       <div class="field">
-        <label for="import-json">备份内容（JSON 格式，兼容 EditThisCookie）</label>
-        <textarea id="import-json" rows="6" placeholder="在此粘贴通过“复制备份（JSON 格式）”复制的内容"></textarea>
+        <label for="import-json">备份内容（通用 JSON 格式）</label>
+        <textarea id="import-json" rows="6" placeholder="在此粘贴通过“复制完整备份”或其他 Cookie 工具导出的 JSON 内容"></textarea>
       </div>
     </div>
     <div class="modal-foot">
       <button class="btn" type="button" data-close-dialog="dialog-import">取消</button>
-      <button class="btn primary" id="btn-import-run" type="button">确认导入</button>
+      <button class="btn primary" id="btn-import-run" type="button">确认恢复并覆盖</button>
     </div>
   </dialog>
 
