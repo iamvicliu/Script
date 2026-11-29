@@ -35,13 +35,13 @@ let bundleId = args.count >= 3 && !args[2].isEmpty ? args[2] : "com.google.Chrom
 
 // 1. 校验辅助功能权限
 if !AXIsProcessTrusted() {
-    fputs("未授予辅助功能权限：请前往「系统设置 → 隐私与安全性 → 辅助功能」勾选 Raycast 后重试。\n", stderr)
+    fputs("请在「系统设置 → 隐私与安全性 → 辅助功能」勾选 Raycast\n", stderr)
     exit(1)
 }
 
 // 2. 查找正在运行的 Chrome 实例
 guard let chrome = NSRunningApplication.runningApplications(withBundleIdentifier: bundleId).first else {
-    fputs("未检测到正在运行的 Chrome（\(bundleId)）\n", stderr)
+    fputs("请先打开 Google Chrome\n", stderr)
     exit(1)
 }
 
@@ -98,49 +98,50 @@ func findGeminiButton(_ win: AXUIElement) -> AXUIElement? {
     let winOrigin = pointAttr(win, kAXPositionAttribute) ?? .zero
     let winSize = sizeAttr(win, kAXSizeAttribute) ?? .zero
     var exactTopRight: AXUIElement?
-    var fallbackToolbar: AXUIElement?
+    var fallbackTopRight: AXUIElement?
 
-    func walk(_ el: AXUIElement, _ depth: Int, _ inToolbar: Bool) {
+    func walk(_ el: AXUIElement, _ depth: Int) {
         if depth > 12 || exactTopRight != nil { return }
         let role = (attr(el, kAXRoleAttribute) as? String) ?? ""
         if role == "AXWebArea" { return }
-        let nextToolbar = inToolbar || role == kAXToolbarRole || role == "AXToolbar"
 
         if role == kAXButtonRole || role == "AXButton" {
             let t = (attr(el, kAXTitleAttribute) as? String) ?? ""
             let d = (attr(el, kAXDescriptionAttribute) as? String) ?? ""
             let label = "\(t) \(d)"
             let hasGemini = label.localizedCaseInsensitiveContains("gemini")
-            let isAskGemini = label.localizedCaseInsensitiveContains("ask gemini")
+            let isAskGemini = label.localizedCaseInsensitiveContains("ask gemini") ||
+                              label.localizedCaseInsensitiveContains("open gemini") ||
+                              label.localizedCaseInsensitiveContains("向 gemini 提问")
 
             if hasGemini {
                 let pos = pointAttr(el, kAXPositionAttribute)
                 let inTopRight: Bool = {
-                    guard let pos, winSize.width > 0 && winSize.height > 0 else { return true }
+                    guard let pos, winSize.width > 0 && winSize.height > 0 else { return false }
                     let relX = pos.x - winOrigin.x
                     let relY = pos.y - winOrigin.y
                     return relX >= winSize.width * 0.45 && relY <= 180
                 }()
-                if nextToolbar && inTopRight && isAskGemini {
+                if inTopRight && isAskGemini {
                     exactTopRight = el
                     return
                 }
-                if nextToolbar && inTopRight && fallbackToolbar == nil {
-                    fallbackToolbar = el
+                if inTopRight && fallbackTopRight == nil {
+                    fallbackTopRight = el
                 }
             }
         }
 
         if let kids = attr(el, kAXChildrenAttribute) as? [AXUIElement] {
             for k in kids {
-                walk(k, depth + 1, nextToolbar)
+                walk(k, depth + 1)
                 if exactTopRight != nil { return }
             }
         }
     }
 
-    walk(win, 0, false)
-    return exactTopRight ?? fallbackToolbar
+    walk(win, 0)
+    return exactTopRight ?? fallbackTopRight
 }
 
 func focusedRole() -> String {
@@ -260,7 +261,7 @@ guard let btn = findGeminiButton(win) else {
 let prevFocus = asAXElement(attr(axApp, kAXFocusedUIElementAttribute))
 let pressResult = AXUIElementPerformAction(btn, kAXPressAction as CFString)
 if pressResult != .success {
-    fputs("触发 Ask Gemini 按钮失败（AXError: \(pressResult.rawValue)）\n", stderr)
+    fputs("无法点击 Ask Gemini 按钮，请切回 Chrome 后重试\n", stderr)
     exit(1)
 }
 
@@ -270,7 +271,7 @@ var ready = false
 usleep(220_000)
 while CFAbsoluteTimeGetCurrent() < deadline {
     if !isFrontChrome() {
-        fputs("等待 Ask Gemini 时 Chrome 失去焦点，已安全中止操作\n", stderr)
+        fputs("已切离 Chrome，安全取消发送\n", stderr)
         exit(1)
     }
     let curFocus = asAXElement(attr(axApp, kAXFocusedUIElementAttribute))
@@ -284,7 +285,7 @@ while CFAbsoluteTimeGetCurrent() < deadline {
 
 // 严禁在超时未就绪时盲发粘贴或回车
 guard ready, isFrontChrome() else {
-    fputs("等待 Ask Gemini 输入框就绪超时（可能侧边栏刚被收起或未打开），已安全中止，未发送任何按键\n", stderr)
+    fputs("Ask Gemini 未就绪（可能刚收起侧栏），已取消发送\n", stderr)
     exit(1)
 }
 usleep(100_000)
@@ -337,7 +338,7 @@ BIN_PATH="$CACHE_DIR/helper-$SRC_HASH"
 
 if [ ! -x "$BIN_PATH" ]; then
   if ! command -v swiftc >/dev/null 2>&1; then
-    echo "缺少 Swift 编译器（swiftc），请先在终端运行 xcode-select --install 完成命令行工具安装后再试。" >&2
+    echo "缺少系统编译组件，请在终端运行 xcode-select --install 后重试" >&2
     exit 1
   fi
   TMP_SRC="$(mktemp "$CACHE_DIR/src.XXXXXX")"
@@ -353,6 +354,7 @@ if [ ! -x "$BIN_PATH" ]; then
   chmod 700 "$TMP_BIN"
   rm -f "$CACHE_DIR"/helper-* "$CACHE_DIR"/helper-v* "$CACHE_DIR"/*.swift 2>/dev/null || true
   mv -f "$TMP_BIN" "$BIN_PATH"
+  cleanup_tmp
 fi
 
 exec "$BIN_PATH" "$PROMPT" "$CHROME_BUNDLE_ID"
