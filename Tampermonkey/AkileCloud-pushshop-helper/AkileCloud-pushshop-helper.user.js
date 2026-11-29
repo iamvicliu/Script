@@ -1,12 +1,12 @@
 // ==UserScript==
 // @name         AkileCloud Push 市场助手
 // @namespace    https://github.com/iamvicliu/Script
-// @version      1.1.0
+// @version      1.1.1
 // @description  在 AkileCloud Push 交易市场将服务器列表转为可排序的溢价计算表格，并将刷新按钮移至搜索框旁，两项功能均可单独开关。
 // @author       维克牛
 // @license      MIT
-// @match        https://akile.ai/*
-// @match        https://akile.io/*
+// @match        https://akile.ai/console/*
+// @match        https://akile.io/console/*
 // @homepageURL  https://github.com/iamvicliu/Script/tree/main/Tampermonkey/AkileCloud-pushshop-helper
 // @supportURL   https://github.com/iamvicliu/Script/issues
 // @updateURL    https://raw.githubusercontent.com/iamvicliu/Script/main/Tampermonkey/AkileCloud-pushshop-helper/AkileCloud-pushshop-helper.user.js
@@ -837,7 +837,7 @@
 
         const iframe = document.createElement('iframe');
         iframe.style.cssText = 'flex:1;width:100%;border:0;background:#fff';
-        iframe.setAttribute('sandbox', 'allow-scripts allow-same-origin');
+        iframe.setAttribute('sandbox', 'allow-scripts');
         iframe.srcdoc = buildTablePageHtml(servers, initialBudget, generatedNowMs);
 
         dialog.appendChild(bar);
@@ -847,7 +847,8 @@
         showToast('浏览器拦截了新标签页，已在当前页内展示表格视图。');
     }
 
-    function openTableView() {
+    function openTableView(e) {
+        if (e && e.isTrusted === false) return;
         const serverList = document.querySelector('.server-list');
         if (!serverList) {
             showToast('当前页面暂未找到服务器列表，请等页面加载完成后再试。');
@@ -1076,6 +1077,7 @@
         }
 
         const clickHandler = function (e) {
+            if (e && e.isTrusted === false) return;
             if (e) e.preventDefault();
             if (!originBtn || !originBtn.isConnected) return;
             if (typeof originBtn.click === 'function') {

@@ -1,8 +1,8 @@
 // ==UserScript==
 // @name         Discourse 论坛用户注册信息辅助
 // @namespace    https://github.com/iamvicliu/Script/tree/main/Tampermonkey/Discourse-user-info-helper
-// @version      1.4.0
-// @updated      2026-11-24
+// @version      1.4.1
+// @updated      2026-11-29
 // @description  在 linux.do、idcflare.com 等 Discourse 论坛帖子页的用户名旁展示注册天数、发帖数、回帖数与信任级别：自动展示楼主信息，楼下回复按需点查，并附可拖拽悬浮条一键批量查看。
 // @author       维克牛
 // @license      MIT
@@ -73,6 +73,7 @@
 
     let enhanceScheduled = false;
     let revealInProgress = false;
+    let batchRateLimited = false;
     let observerStarted = false;
     let pageToggleCollapsed = loadInitialCollapseState();
     let storedContainerTop = loadInitialContainerTop();
@@ -386,6 +387,7 @@
     }
 
     function handleCollapseToggleClick(event) {
+        if (!event.isTrusted) return;
         // 点击隐藏/展开开关时切换主按钮的可见性
         event.preventDefault();
         setPageToggleCollapsed(!pageToggleCollapsed);
@@ -579,7 +581,11 @@
             container.style.display = 'flex';
         }
 
-        const nextText = revealInProgress ? '加载中...' : '展示已加载用户信息';
+        const nextText = revealInProgress
+            ? '加载中...'
+            : batchRateLimited
+                ? '请求受限，请稍后再试'
+                : '展示已加载用户信息';
         const nextDisabled = revealInProgress;
         const nextAriaBusy = revealInProgress ? 'true' : 'false';
 
@@ -600,11 +606,13 @@
     }
 
     async function handlePageToggleClick(event) {
+        if (!event.isTrusted) return;
         event.preventDefault();
         if (revealInProgress) {
             return;
         }
 
+        batchRateLimited = false;
         revealInProgress = true;
         updatePageToggle();
 
@@ -619,11 +627,11 @@
     }
 
     async function revealVisibleReplies() {
-        // 依次展示当前已加载的回复用户信息，未命中缓存时节流请求避免触发限流
+        // 依次展示当前已加载的回复用户信息，未命中缓存时节流请求，触发 429 立即熔断中止
         const articles = document.querySelectorAll('.topic-post article');
 
         for (let index = 0; index < articles.length; index += 1) {
-            if (!isTopicPage()) {
+            if (!isTopicPage() || batchRateLimited) {
                 break;
             }
 
@@ -660,6 +668,9 @@
             const success = await loadUserInfoForAnchor(anchor, slug, normalizedSlug);
             if (success) {
                 removeInfoButton(anchor, normalizedSlug);
+            }
+            if (batchRateLimited) {
+                break;
             }
 
             if (!wasCached && index < articles.length - 1 && isTopicPage()) {
@@ -831,6 +842,7 @@
     }
 
     async function handleInfoButtonClick(event) {
+        if (!event.isTrusted) return;
         // 点击按钮时拉取用户数据，并在成功后移除按钮
         const button = event.currentTarget;
         if (!(button instanceof HTMLButtonElement)) {
@@ -912,6 +924,7 @@
             ]);
 
             if (profileRes.rateLimited || summaryRes.rateLimited) {
+                batchRateLimited = true;
                 return null;
             }
 
@@ -1140,9 +1153,4 @@
             scheduleEnhance();
         }
     });
-
-    window.__tmDiscourseUserInfoCache = {
-        cache: userInfoCache,
-        pending: pendingRequests,
-    };
 })();

@@ -8,15 +8,15 @@
 // @grant        none
 // ==/UserScript==
 
-//脚本编写日期：2019年12月24日
-
-
-//
+// 历史归档脚本（编写于 2019-12-24，页面若改版可能已失效）
 
 (function() {
     'use strict';
 
-    // Your code here...
-    setTimeout(function(){ document.getElementsByTagName("option")[3].selected = true;}, 3000);
-
+    setTimeout(function() {
+        var options = document.getElementsByTagName('option');
+        if (options && options.length > 3) {
+            options[3].selected = true;
+        }
+    }, 3000);
 })();

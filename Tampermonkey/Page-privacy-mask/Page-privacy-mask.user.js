@@ -1,8 +1,8 @@
 // ==UserScript==
 // @name         网页隐私打码助手 (IP / 邮箱 / 手机 / 选中打码)
 // @namespace    https://github.com/iamvicliu/Script/tree/main/Tampermonkey/Page-privacy-mask
-// @version      1.0.0
-// @updated      2026-11-24
+// @version      1.0.1
+// @updated      2026-11-29
 // @description  截图或录屏前自动给网页中的 IP（IPv4/IPv6）、邮箱、手机号打码，支持随时点击小眼睛查看或还原原文、手动选中任意文字打码、按站点开关与复制时仅脱敏敏感词。
 // @author       维克牛
 // @license      MIT
@@ -263,9 +263,9 @@
     // ============================================================================
     const IPV4_PART = '(?:25[0-5]|2[0-4]\\d|1\\d\\d|[1-9]?\\d)';
     const STRICT_IPV4_RE = new RegExp(`^${IPV4_PART}(?:\\.${IPV4_PART}){3}$`);
-    const IPV4_CANDIDATE_RE = new RegExp(`(?<![0-9.])${IPV4_PART}(?:\\.${IPV4_PART}){3}(?![0-9.])`, 'g');
+    const IPV4_CANDIDATE_RE = new RegExp(`(?<![0-9.])${IPV4_PART}(?:\\.${IPV4_PART}){3}(?![0-9]|\\.[0-9])`, 'g');
     const IPV6_CANDIDATE_RE = /(?<![0-9a-zA-Z_])[0-9a-fA-F:]{2,}(?:[0-9a-fA-F:.]*)(?:%[0-9a-zA-Z._-]+)?(?![0-9a-zA-Z_])/g;
-    const EMAIL_RE = /(?<![A-Za-z0-9._%+-])[A-Za-z0-9._%+-]+@(?:[A-Za-z0-9-]+\.)+[A-Za-z]{2,24}(?![A-Za-z0-9._%+-])/g;
+    const EMAIL_RE = /(?<![A-Za-z0-9._%+-])[A-Za-z0-9._%+-]+@(?:[A-Za-z0-9-]+\.)+[A-Za-z]{2,24}(?![A-Za-z0-9_%+-]|\.[A-Za-z0-9])/g;
     const CN_PHONE_RE = /(?<!\d)(?:\+?86[\s-]?)?1[3-9]\d(?:[\s-]?\d{4}){2}(?!\d)/g;
     const INTL_PHONE_RE = /(?<!\d)\+[1-9]\d{0,2}[\s-]\d{2,4}(?:[\s-]\d{3,4}){1,3}(?!\d)/g;
 
@@ -517,6 +517,9 @@
         return nodes;
     }
 
+    // 用 WeakMap 在闭包内保存原文，不暴露给页面 DOM 属性
+    const originalTextStore = new WeakMap();
+
     function createMaskWrapper(originalText, source = 'auto') {
         const wrapper = document.createElement('span');
         wrapper.className = 'ppm-wrapper';
@@ -526,7 +529,7 @@
         const maskedSpan = document.createElement('span');
         maskedSpan.className = 'ppm-text ppm-hidden';
         maskedSpan.setAttribute('data-ppm-masked', 'true');
-        maskedSpan.setAttribute('data-ppm-original', originalText);
+        originalTextStore.set(maskedSpan, originalText);
         maskedSpan.textContent = '*'.repeat(originalText.length);
 
         const eyeBtn = document.createElement('button');
@@ -537,18 +540,19 @@
         eyeBtn.setAttribute('aria-label', '显示原文');
 
         eyeBtn.addEventListener('click', (e) => {
+            if (!e.isTrusted) return;
             e.stopPropagation();
             e.preventDefault();
             const isHidden = maskedSpan.classList.contains('ppm-hidden');
+            const orig = originalTextStore.get(maskedSpan) ?? originalText;
             if (isHidden) {
                 maskedSpan.classList.remove('ppm-hidden');
-                maskedSpan.textContent = maskedSpan.getAttribute('data-ppm-original') || originalText;
+                maskedSpan.textContent = orig;
                 eyeBtn.innerHTML = EYE_SLASH_SVG;
                 eyeBtn.title = '重新打码';
                 eyeBtn.setAttribute('aria-label', '重新打码');
             } else {
                 maskedSpan.classList.add('ppm-hidden');
-                const orig = maskedSpan.getAttribute('data-ppm-original') || originalText;
                 maskedSpan.textContent = '*'.repeat(orig.length);
                 eyeBtn.innerHTML = EYE_OPEN_SVG;
                 eyeBtn.title = '显示原文';
@@ -629,10 +633,10 @@
         try {
             const parents = new Set();
             for (const wrapper of wrappers) {
-                const span = wrapper.querySelector('[data-ppm-original]');
-                const original = span ? span.getAttribute('data-ppm-original') : '';
+                const span = wrapper.querySelector('[data-ppm-masked="true"]');
+                const original = span ? originalTextStore.get(span) : undefined;
                 const parent = wrapper.parentNode;
-                if (parent && original !== null) {
+                if (parent && typeof original === 'string') {
                     parent.replaceChild(document.createTextNode(original), wrapper);
                     parents.add(parent);
                 }
@@ -790,11 +794,13 @@
         document.body.appendChild(backdrop);
 
         const onKeyDown = (e) => {
+            if (!e.isTrusted) return;
             if (e.key === 'Escape') {
                 closeConfigPanel();
             }
         };
         const onBackdropClick = (e) => {
+            if (!e.isTrusted) return;
             if (e.target === backdrop) {
                 closeConfigPanel();
             }
@@ -808,8 +814,12 @@
             backdrop.removeEventListener('click', onBackdropClick);
         };
 
-        panel.querySelector('#ppm-cancel-config').addEventListener('click', closeConfigPanel);
-        panel.querySelector('#ppm-save-config').addEventListener('click', () => {
+        panel.querySelector('#ppm-cancel-config').addEventListener('click', (e) => {
+            if (!e.isTrusted) return;
+            closeConfigPanel();
+        });
+        panel.querySelector('#ppm-save-config').addEventListener('click', (e) => {
+            if (!e.isTrusted) return;
             config = sanitizeConfig({
                 ...config,
                 maskIP: panel.querySelector('[name="maskIP"]').checked,
@@ -852,7 +862,7 @@
                     showToast(count > 0 ? '已完成当前页敏感信息打码' : '当前页未发现需打码的敏感信息');
                 },
             },
-            { label: '✂️ 手动打码选中文字 (Alt+Shift+M)', handler: maskSelectedText },
+            { label: '✂️ 手动打码选中文字 (Option+Shift+M / Alt+Shift+M)', handler: maskSelectedText },
             {
                 label: '👀 还原当前页全部打码',
                 handler: () => {
@@ -915,13 +925,12 @@
             }
         }
         if (!range) return false;
-        const startEl = getClosestElement(range.startContainer);
-        const endEl = getClosestElement(range.endContainer);
-        if (startEl && typeof startEl.closest === 'function' && startEl.closest('[data-ppm-wrapper="true"], [data-ppm-masked="true"]')) {
-            return true;
-        }
-        if (endEl && typeof endEl.closest === 'function' && endEl.closest('[data-ppm-wrapper="true"], [data-ppm-masked="true"]')) {
-            return true;
+        const candidates = [range.startContainer, range.endContainer, range.commonAncestorContainer];
+        for (const node of candidates) {
+            const el = getClosestElement(node);
+            if (el && typeof el.closest === 'function' && el.closest('[data-ppm-wrapper="true"], [data-ppm-masked="true"]')) {
+                return true;
+            }
         }
         return false;
     }
@@ -970,23 +979,37 @@
             eyes[i].remove();
         }
 
-        const startEl = range ? getClosestElement(range.startContainer) : null;
-        const maskedAncestor = startEl && typeof startEl.closest === 'function'
-            ? startEl.closest('[data-ppm-masked="true"]')
-            : null;
+        const getMaskedAncestor = (node) => {
+            const el = getClosestElement(node);
+            return el && typeof el.closest === 'function'
+                ? el.closest('[data-ppm-masked="true"]')
+                : null;
+        };
+        const startMasked = range ? getMaskedAncestor(range.startContainer) : null;
+        const endMasked = range ? getMaskedAncestor(range.endContainer) : null;
+        const commonMasked = range ? getMaskedAncestor(range.commonAncestorContainer) : null;
+        const maskedAncestor = commonMasked || startMasked || endMasked;
+        const sameMaskedSpan = Boolean(
+            commonMasked || (startMasked && endMasked && startMasked === endMasked)
+        );
         const hasNestedMasked = Boolean(container.querySelector('[data-ppm-masked="true"]'));
 
         if (shouldMaskAll) {
-            const maskedEls = container.querySelectorAll('[data-ppm-original]');
+            const maskedEls = container.querySelectorAll('[data-ppm-masked="true"]');
             for (let i = 0; i < maskedEls.length; i++) {
                 const el = maskedEls[i];
-                const orig = el.getAttribute('data-ppm-original');
-                if (orig !== null) {
-                    el.textContent = '*'.repeat(orig.length);
-                }
+                el.textContent = '*'.repeat((el.textContent || '').length);
             }
-            if (!hasNestedMasked && maskedAncestor) {
-                return '*'.repeat(container.textContent.length);
+            if (!hasNestedMasked && sameMaskedSpan) {
+                return '*'.repeat((container.textContent || '').length);
+            }
+            if (startMasked && container.firstChild && container.firstChild.nodeType === 3) {
+                const t = container.firstChild.textContent || '';
+                container.firstChild.textContent = '*'.repeat(t.length);
+            }
+            if (endMasked && container.lastChild && container.lastChild.nodeType === 3 && container.lastChild !== container.firstChild) {
+                const t = container.lastChild.textContent || '';
+                container.lastChild.textContent = '*'.repeat(t.length);
             }
             const walkPlainText = (node) => {
                 if (!node) return;
@@ -1005,14 +1028,22 @@
                 }
             };
             walkPlainText(container);
-        } else if (!hasNestedMasked && maskedAncestor && maskedAncestor.classList && maskedAncestor.classList.contains('ppm-hidden')) {
-            return '*'.repeat(container.textContent.length);
+        } else if (!hasNestedMasked && sameMaskedSpan && maskedAncestor && maskedAncestor.classList && maskedAncestor.classList.contains('ppm-hidden')) {
+            return '*'.repeat((container.textContent || '').length);
+        } else if (!hasNestedMasked) {
+            if (startMasked && startMasked.classList && startMasked.classList.contains('ppm-hidden') && container.firstChild && container.firstChild.nodeType === 3) {
+                container.firstChild.textContent = '*'.repeat((container.firstChild.textContent || '').length);
+            }
+            if (endMasked && endMasked.classList && endMasked.classList.contains('ppm-hidden') && container.lastChild && container.lastChild.nodeType === 3 && container.lastChild !== container.firstChild) {
+                container.lastChild.textContent = '*'.repeat((container.lastChild.textContent || '').length);
+            }
         }
 
         return serializeContainerForCopy(container);
     }
 
     function handleCopy(e) {
+        if (!e.isTrusted) return;
         if (!e.clipboardData || typeof e.clipboardData.setData !== 'function') return;
         if (isEditableElement(e.target) || isEditableElement(document.activeElement)) return;
         const selection = window.getSelection ? window.getSelection() : null;
@@ -1052,9 +1083,9 @@
     }
 
     function handleShortcut(e) {
-        if (e.isComposing || e.keyCode === 229) return;
+        if (!e.isTrusted || e.isComposing || e.keyCode === 229) return;
         if (!e.altKey || !e.shiftKey || e.ctrlKey || e.metaKey) return;
-        if (String(e.key || '').toLowerCase() !== 'm') return;
+        if (e.code !== 'KeyM') return;
         if (isEditableElement(e.target) || isEditableElement(document.activeElement)) return;
         e.preventDefault();
         maskSelectedText();

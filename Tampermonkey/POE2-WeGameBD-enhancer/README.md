@@ -24,14 +24,13 @@ https://www.wegame.com.cn/helper/poe2/#/share/xxxx
 
 ## 安装入口
 
-1. **安装脚本管理器**：先在浏览器安装 Tampermonkey（油猴）等用户脚本管理器。
-2. **选择安装源**：
-   - GitHub 一键安装：[点击安装 POE2 WeGameBD增强](https://raw.githubusercontent.com/iamvicliu/Script/main/Tampermonkey/POE2-WeGameBD-enhancer/POE2-WeGameBD-enhancer.user.js)
-   - 国内 Gitee 镜像：[点击从 Gitee 安装](https://gitee.com/aprilfool/Script/raw/main/Tampermonkey/POE2-WeGameBD-enhancer/POE2-WeGameBD-enhancer.user.js)（适合国内网络环境）
+1. **安装并启用脚本管理器**：先在浏览器安装 Tampermonkey（油猴）；新版 Chrome / Edge 需在扩展管理页开启开发者模式并进详情勾选「**允许运行用户脚本（Allow User Scripts）**」。
+2. **一键安装**：[点击安装 POE2 WeGameBD增强](https://raw.githubusercontent.com/iamvicliu/Script/main/Tampermonkey/POE2-WeGameBD-enhancer/POE2-WeGameBD-enhancer.user.js)
 
-## 说明与免责声明
+## 说明与隐私边界
 
+- **联网与隐私边界**：仅向 `wegame.com.cn` 读取公开 BD 分享页数据及向 `poe2db.tw` / `cdn.poe2db.tw` 拉取公开中文/英文名称对照，不收集或上传任何个人账号、Cookie 或游戏登录凭证。
 - 脚本仅读取 WeGame 公开 BD 分享网页可见信息，不修改游戏、账号、客户端或服务器数据。
 - “被动技能”依据永久性、光环、捷等标签识别；仅当公开数据中能明确看到精魂消耗或保留时显示为“精魂技能”。
 - 等级达到 20 及以上若页面未标注“最高等级”会自动补充；主动技能品质为空或 `-` 显示为 `品质0%`，被动辅助石无品质时显示 `-`；缺失需求自动隐藏或显示 `-`。
-- 个人维护的页面增强工具，以 MIT 协议开源，与 WeGame、腾讯、Grinding Gear Games、Path of Exile 2、POE2DB 均无官方关联；实际数据以 WeGame 页面为准。
+- 个人维护的页面增强工具，基于 [MIT 协议](../../LICENSE) 开源，与 WeGame、腾讯、Grinding Gear Games、Path of Exile 2、POE2DB 均无官方关联；实际数据以 WeGame 页面为准。

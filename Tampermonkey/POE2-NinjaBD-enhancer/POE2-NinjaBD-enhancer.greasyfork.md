@@ -4,10 +4,10 @@
 
 ## 安装入口
 
-- 国际用户可从 GreasyFork 或 GitHub 安装。
-- 国内用户如果打不开 GreasyFork / GitHub，可以从 Gitee 镜像安装：
-  `https://gitee.com/aprilfool/Script/raw/main/Tampermonkey/POE2-NinjaBD-enhancer/POE2-NinjaBD-enhancer.user.js`
-- 从 Gitee 安装的版本会优先使用 Gitee 地址检查更新，后续更新更适合国内网络环境。
+- 安装前提：先在浏览器安装 Tampermonkey（油猴）；Chrome / Edge 新版需进扩展详情页开启「允许运行用户脚本」。
+- GitHub 直装地址：
+  `https://raw.githubusercontent.com/iamvicliu/Script/main/Tampermonkey/POE2-NinjaBD-enhancer/POE2-NinjaBD-enhancer.user.js`
+- 也可直接从 GreasyFork 一键安装与自动检查更新。
 
 ## 功能
 
@@ -55,9 +55,9 @@ https://poe.ninja/poe2/profile/<account>/<league>/character/<character>
 - Ninja 页面装备和词缀通常是英文；中文名称切换来自 POE2DB 名称映射，属性和词缀翻译只做辅助阅读。
 - 如果公开页面数据没有提供某项信息，页面会隐藏该行或显示 `-`。
 
-## 免责声明
+## 免责声明与隐私
 
 - 本脚本是浏览器端页面增强工具，只用于把 poe.ninja POE2 公开角色页的信息整理成更易阅读的文字面板。
-- 本脚本不会修改 poe.ninja 数据、游戏角色数据、账号数据或游戏客户端文件，也不会向 poe.ninja 写入角色或 BD 配置。
+- 仅请求 `poe.ninja` 公开角色/PoB 数据及 `poe2db.tw` 公开中文名称词典，不读取、不上传任何个人账号或游戏登录凭证，也不会向 poe.ninja 写入角色或 BD 配置。
 - 技能与装备名称多语言显示来自 POE2DB 公开名称数据，仅用于本地显示转换；实际 BD 数据仍以 poe.ninja 页面显示内容为准。
-- 本脚本与 poe.ninja、Grinding Gear Games、Path of Exile 2、POE2DB 均无官方关联。
+- 以 MIT 协议开源，与 poe.ninja、Grinding Gear Games、Path of Exile 2、POE2DB 均无官方关联。

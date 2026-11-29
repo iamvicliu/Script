@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         网页图片批量下载器（Fatkun 轻量替代）
 // @namespace    https://github.com/iamvicliu/Script/tree/main/Tampermonkey/Batch-image-downloader
-// @version      0.1.2
+// @version      0.1.3
 // @description  按 Option+Shift+I (Alt+Shift+I) 或通过篡改猴菜单呼出：提取当前网页全部图片与背景图，按尺寸/格式筛选并一键批量下载
 // @author       维克牛
 // @license      MIT
@@ -18,9 +18,26 @@
   'use strict';
 
   const HOST_ID = '__ag_batch_img_dl_host__';
+  const BATCH_CONFIRM_THRESHOLD = 20;
   let shadowRoot = null;
   let allImages = [];
   let selectedUrls = new Set();
+
+  function normalizeSafeImageUrl(raw) {
+    if (!raw || typeof raw !== 'string') return null;
+    const trimmed = raw.trim();
+    if (!trimmed) return null;
+    if (/^data:image\/(?:png|jpeg|jpg|gif|webp|avif|bmp|x-icon|vnd\.microsoft\.icon|svg\+xml)(?:;[a-z0-9=.+-]+)*,/i.test(trimmed)) {
+      return trimmed;
+    }
+    try {
+      const parsed = new URL(trimmed, location.href);
+      if (parsed.protocol === 'http:' || parsed.protocol === 'https:' || parsed.protocol === 'blob:') {
+        return parsed.href;
+      }
+    } catch (_) {}
+    return null;
+  }
 
   function inferExt(url) {
     try {
@@ -31,9 +48,9 @@
           return ext === 'jpeg' ? 'jpg' : ext;
         }
       }
-      if (url.startsWith('data:image/')) {
-        const dm = url.match(/^data:image\/([a-zA-Z0-9+]+);/);
-        if (dm) return dm[1].replace('+xml', '').replace('jpeg', 'jpg');
+      if (/^data:image\//i.test(url)) {
+        const dm = url.match(/^data:image\/([a-zA-Z0-9+]+)[;,]/i);
+        if (dm) return dm[1].toLowerCase().replace('+xml', '').replace('jpeg', 'jpg');
       }
     } catch (_) {}
     return 'img';
@@ -43,13 +60,8 @@
     const map = new Map();
 
     const add = (url, w = 0, h = 0) => {
-      if (!url || typeof url !== 'string') return;
-      url = url.trim();
-      if (!url || url.startsWith('javascript:')) return;
-      let abs = url;
-      if (!url.startsWith('data:') && !url.startsWith('blob:')) {
-        try { abs = new URL(url, location.href).href; } catch (_) { return; }
-      }
+      const abs = normalizeSafeImageUrl(url);
+      if (!abs) return;
       const prev = map.get(abs);
       if (!prev || (w * h > prev.w * prev.h)) {
         map.set(abs, { url: abs, w: Math.round(w), h: Math.round(h), ext: inferExt(abs) });
@@ -98,24 +110,42 @@
 
   function downloadOne(item, index) {
     return new Promise(resolve => {
+      const safeUrl = normalizeSafeImageUrl(item.url);
+      if (!safeUrl) {
+        resolve(false);
+        return;
+      }
       const ext = item.ext === 'img' ? 'png' : item.ext;
       const prefix = sanitizeName(document.title || location.hostname);
       const filename = `${prefix}_${String(index + 1).padStart(3, '0')}.${ext}`;
+      let settled = false;
+      const done = (ok) => {
+        if (settled) return;
+        settled = true;
+        clearTimeout(guardTimer);
+        resolve(ok);
+      };
+      const guardTimer = setTimeout(() => done(false), 20000);
 
-      if (typeof GM_download === 'function' && !item.url.startsWith('data:')) {
-        GM_download({
-          url: item.url,
-          name: filename,
-          onload: () => resolve(true),
-          onerror: () => resolve(false),
-          ontimeout: () => resolve(false)
-        });
+      if (typeof GM_download === 'function' && !safeUrl.startsWith('data:')) {
+        try {
+          GM_download({
+            url: safeUrl,
+            name: filename,
+            timeout: 15000,
+            onload: () => done(true),
+            onerror: () => done(false),
+            ontimeout: () => done(false)
+          });
+        } catch (_) {
+          done(false);
+        }
       } else {
         const a = document.createElement('a');
-        a.href = item.url;
+        a.href = safeUrl;
         a.download = filename;
         a.click();
-        setTimeout(() => resolve(true), 120);
+        setTimeout(() => done(true), 120);
       }
     });
   }
@@ -143,7 +173,11 @@
       const cb = document.createElement('input');
       cb.type = 'checkbox';
       cb.checked = selectedUrls.has(item.url);
-      cb.onchange = () => {
+      cb.onchange = (e) => {
+        if (!e.isTrusted) {
+          cb.checked = selectedUrls.has(item.url);
+          return;
+        }
         if (cb.checked) selectedUrls.add(item.url);
         else selectedUrls.delete(item.url);
         card.classList.toggle('selected', cb.checked);
@@ -188,7 +222,7 @@
       host = document.createElement('div');
       host.id = HOST_ID;
       host.style.cssText = 'position:fixed;inset:0;z-index:2147483647;background:rgba(0,0,0,0.55);display:flex;align-items:center;justify-content:center;';
-      shadowRoot = host.attachShadow({ mode: 'open' });
+      shadowRoot = host.attachShadow({ mode: 'closed' });
       shadowRoot.innerHTML = `
         <style>
           .modal { width: min(960px, 92vw); height: min(82vh, 740px); background: #111827; color: #f9fafb; border: 1px solid #374151; border-radius: 12px; display: flex; flex-direction: column; overflow: hidden; font: 13px/1.4 system-ui,-apple-system,sans-serif; box-shadow: 0 20px 50px rgba(0,0,0,0.5); }
@@ -240,7 +274,8 @@
       ['min-w', 'min-h', 'fmt'].forEach(id => {
         shadowRoot.getElementById(id).addEventListener('input', renderGrid);
       });
-      shadowRoot.getElementById('btn-all').onclick = () => {
+      shadowRoot.getElementById('btn-all').onclick = (e) => {
+        if (!e.isTrusted) return;
         getFiltered().forEach(i => selectedUrls.add(i.url));
         renderGrid();
       };
@@ -249,37 +284,55 @@
         renderGrid();
       };
       shadowRoot.getElementById('btn-close').onclick = () => { host.style.display = 'none'; };
-      shadowRoot.getElementById('btn-dl').onclick = async () => {
+      shadowRoot.getElementById('btn-dl').onclick = async (e) => {
+        if (!e.isTrusted) return;
         const list = getFiltered().filter(i => selectedUrls.has(i.url));
         if (!list.length) return;
+        if (list.length > BATCH_CONFIRM_THRESHOLD) {
+          if (!window.confirm(`即将连续下载 ${list.length} 张图片，确定继续吗？`)) return;
+        }
         const status = shadowRoot.getElementById('status');
         const btn = shadowRoot.getElementById('btn-dl');
         btn.disabled = true;
         let ok = 0;
-        for (let i = 0; i < list.length; i++) {
-          status.textContent = `正在下载 ${i + 1} / ${list.length}...`;
-          if (await downloadOne(list[i], i)) ok++;
-          await new Promise(r => setTimeout(r, 150));
+        try {
+          for (let i = 0; i < list.length; i++) {
+            status.textContent = `正在下载 ${i + 1} / ${list.length}...`;
+            if (await downloadOne(list[i], i)) ok++;
+            await new Promise(r => setTimeout(r, 150));
+          }
+          status.textContent = `完成：成功触发 ${ok} / ${list.length} 张`;
+        } finally {
+          btn.disabled = false;
         }
-        status.textContent = `完成：成功触发 ${ok} / ${list.length} 张`;
-        btn.disabled = false;
       };
     }
 
     host.style.display = 'flex';
     allImages = collectImages();
-    selectedUrls = new Set(getFiltered().map(i => i.url));
+    // 默认不全选，避免打开面板或误触直接触发批量下载
+    selectedUrls = new Set();
     renderGrid();
   }
 
+  function togglePanel() {
+    const host = document.getElementById(HOST_ID);
+    if (host && host.style.display !== 'none') {
+      host.style.display = 'none';
+    } else {
+      openPanel();
+    }
+  }
+
   document.addEventListener('keydown', e => {
+    if (!e.isTrusted || e.isComposing || e.keyCode === 229) return;
     if (e.altKey && e.shiftKey && !e.ctrlKey && !e.metaKey && e.code === 'KeyI') {
       e.preventDefault();
-      openPanel();
+      togglePanel();
     }
   }, true);
 
   if (typeof GM_registerMenuCommand === 'function') {
-    GM_registerMenuCommand('批量下载当前网页图片 (Option+Shift+I)', openPanel);
+    GM_registerMenuCommand('批量下载当前网页图片 (Option+Shift+I / Alt+Shift+I)', openPanel);
   }
 })();

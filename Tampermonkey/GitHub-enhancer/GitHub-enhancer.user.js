@@ -1,8 +1,8 @@
 // ==UserScript==
 // @name         GitHub 增强套件 (GitHub Enhancer)
 // @namespace    https://github.com/iamvicliu/Script/tree/main/Tampermonkey/GitHub-enhancer
-// @version      0.4.0
-// @updated      2026-11-24
+// @version      0.4.1
+// @updated      2026-11-29
 // @description  增强 GitHub 视觉辨识与日常使用体验：功能1 强化 Private / Public / Internal 列表与详情页区分；功能2 Releases 平台筛选与长更新日志折叠（兼容高速下载脚本）；功能3 禁用 GitHub 易误触单键快捷键（s / w）；功能4 Markdown 图片点击原地看大图（灯箱缩放、拖拽与多图切换，不误伤外链与徽章）
 // @author       维克牛
 // @license      MIT
@@ -63,11 +63,18 @@
 
   function deepMerge(target, source) {
     const out = { ...target };
-    if (!source || typeof source !== 'object') return out;
+    if (!source || typeof source !== 'object' || Array.isArray(source)) return out;
     for (const key of Object.keys(source)) {
+      if (key === '__proto__' || key === 'constructor' || key === 'prototype') continue;
+      if (!Object.prototype.hasOwnProperty.call(source, key)) continue;
       const val = source[key];
-      if (val && typeof val === 'object' && !Array.isArray(val) && target[key] && typeof target[key] === 'object') {
-        out[key] = deepMerge(target[key], val);
+      const hasTargetKey = Object.prototype.hasOwnProperty.call(target, key);
+      const targetVal = hasTargetKey ? target[key] : undefined;
+      if (
+        val && typeof val === 'object' && !Array.isArray(val) &&
+        targetVal && typeof targetVal === 'object' && !Array.isArray(targetVal)
+      ) {
+        out[key] = deepMerge(targetVal, val);
       } else if (val !== undefined) {
         out[key] = Array.isArray(val) ? val.slice() : val;
       }
@@ -1061,7 +1068,7 @@
         /* 长 Release Notes 折叠与渐变遮罩（仅 Releases 页生效） */
         html[data-ghe-page-releases="true"][data-ghe-rel-enabled="true"][data-ghe-rel-collapse="true"] .markdown-body[data-ghe-notes-state="collapsed"] {
           position: relative !important;
-          max-height: ${config.releaseFilter.notesMaxHeight || 420}px !important;
+          max-height: ${Math.max(120, Math.min(2000, Math.round(Number(config.releaseFilter.notesMaxHeight) || 420)))}px !important;
           overflow: hidden !important;
           padding-bottom: 48px !important;
         }
@@ -1689,6 +1696,7 @@
       }
 
       const onKeydown = (e) => {
+        if (!e || e.isTrusted === false) return;
         const opt = config.shortcutGuard;
         if (!opt.enabled) return;
         if (!e || e.ctrlKey || e.metaKey || e.altKey || e.isComposing || e.keyCode === 229) return;
@@ -1947,9 +1955,19 @@
       if (!rawUrl || typeof rawUrl !== 'string') return null;
       const trimmed = rawUrl.trim();
       if (!trimmed || trimmed.startsWith('#') || /^javascript:/i.test(trimmed)) return null;
+      if (/^data:/i.test(trimmed)) {
+        if (!/^data:image\/(?:png|jpeg|jpg|gif|webp|avif|bmp|x-icon|vnd\.microsoft\.icon);/i.test(trimmed)) {
+          return null;
+        }
+        try {
+          return new URL(trimmed);
+        } catch {
+          return null;
+        }
+      }
       try {
         const parsed = new URL(trimmed, this.getBaseHref());
-        if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:' && parsed.protocol !== 'data:') {
+        if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
           return null;
         }
         return parsed;
@@ -2401,12 +2419,21 @@
       els.img.alt = item.title;
       els.counter.textContent = `${nextIdx + 1} / ${total}`;
       els.title.textContent = item.title;
-      els.rawLink.href = item.src;
 
-      if (item.repoHref && item.repoHref !== item.src) {
+      const isHttpUrl = (val) => /^https?:\/\//i.test(String(val || ''));
+      if (isHttpUrl(item.src)) {
+        els.rawLink.href = item.src;
+        els.rawLink.hidden = false;
+      } else {
+        els.rawLink.removeAttribute('href');
+        els.rawLink.hidden = true;
+      }
+
+      if (item.repoHref && item.repoHref !== item.src && isHttpUrl(item.repoHref)) {
         els.repoLink.href = item.repoHref;
         els.repoLink.hidden = false;
       } else {
+        els.repoLink.removeAttribute('href');
         els.repoLink.hidden = true;
       }
 
@@ -2423,7 +2450,7 @@
     bindKeyHandler() {
       if (this.keyHandler || typeof document.addEventListener !== 'function') return;
       this.keyHandler = (e) => {
-        if (!this.state.isOpen || !e) return;
+        if (!this.state.isOpen || !e || e.isTrusted === false) return;
         const key = e.key;
         if (key === 'Escape') {
           if (typeof e.preventDefault === 'function') e.preventDefault();
@@ -2543,7 +2570,7 @@
 
       const onDocClick = (e) => {
         const opt = config.imageLightbox;
-        if (!opt || !opt.enabled || !e) return;
+        if (!opt || !opt.enabled || !e || e.isTrusted === false) return;
         if (e.button !== 0 || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;
 
         const targetEl = e.target;

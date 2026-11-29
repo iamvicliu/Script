@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "Cookie 管理器（极简离线版）",
   "short_name": "Cookie 管理器",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "纯本地离线查看、复制、编辑与清理当前网站的 Cookie（含受登录保护的 HttpOnly 凭证），支持一键备份恢复与下载器格式，不联网、不占后台。",
   "permissions": [
     "cookies",

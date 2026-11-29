@@ -1,8 +1,8 @@
 // ==UserScript==
 // @name         暗黑核-暗黑破坏神4 BD增强
 // @namespace    local.codex.d2core.d4
-// @version      1.2.2
-// @updated      2026-09-29
+// @version      1.2.3
+// @updated      2026-11-29
 // @description  增强暗黑核BD页面：支持全屏模块和BD变体切换、Esc退出及巅峰面板与雕文
 // @author       维克牛
 // @license      MIT
@@ -555,15 +555,17 @@
   }
 
   const observer = new MutationObserver(queueSync);
-  observer.observe(document.body, {
-    childList: true,
-    subtree: true,
-    attributes: true,
-    attributeFilter: ["class", "style", "aria-selected"],
-  });
+  if (document.body) {
+    observer.observe(document.body, {
+      childList: true,
+      subtree: true,
+      attributes: true,
+      attributeFilter: ["class", "style", "aria-selected"],
+    });
+  }
 
   document.addEventListener("keydown", (event) => {
-    if (event.key !== "Escape") return;
+    if (!event.isTrusted || event.key !== "Escape") return;
     const active = getActiveFullscreen();
     if (!active) return;
 

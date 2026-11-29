@@ -16,11 +16,11 @@
    - **溢价金额** = 售价 − 剩余价值（剩余天数 × 日均续费成本）；绿色为无溢价/折价，红色为溢价。
    - **预算可用至** = 在机器现有到期日的基础上，加上 `(预算 − 售价) ÷ 日均续费成本` 对应天数；若预算低于售价则提示差额。
 
-> **实测情况**：v1.1.0 已在 `https://akile.ai/console/pushshop` 真实页面实测通过；如遇页面再次改版，欢迎反馈。
+> **实测情况**：已在 `https://akile.ai/console/pushshop` 真实页面实测通过；如遇页面再次改版，欢迎反馈。
 
 ## 安装与隐私说明
 
-- 安装前提：先在浏览器安装 Tampermonkey（油猴）等用户脚本管理器。
+- 安装前提：先在浏览器安装 Tampermonkey（油猴）；Chrome / Edge 新版需进扩展详情页开启「允许运行用户脚本」。
 - GitHub 直装地址：
   `https://raw.githubusercontent.com/iamvicliu/Script/main/Tampermonkey/AkileCloud-pushshop-helper/AkileCloud-pushshop-helper.user.js`
 - 纯浏览器本地计算，不发起额外请求、不上传任何数据；MIT 协议开源，与 AkileCloud 官方无关联。

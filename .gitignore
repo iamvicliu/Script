@@ -1,2 +1,11 @@
 .DS_Store
+Thumbs.db
 /Loon/
+.env
+.env.*
+*.swp
+*.swo
+*~
+*.bak
+.vscode/
+.idea/

@@ -18,15 +18,15 @@
 
 ## 安装与使用
 
-1. **安装脚本管理器**：先在浏览器安装 Tampermonkey（油猴）等用户脚本管理器。
+1. **安装并启用脚本管理器**：先在浏览器安装 Tampermonkey（油猴）；新版 Chrome / Edge 需在扩展管理页开启开发者模式并进详情勾选「**允许运行用户脚本（Allow User Scripts）**」。
 2. **一键安装**：[点击安装 XPath & CSS 选择器定位助手](https://raw.githubusercontent.com/iamvicliu/Script/main/Tampermonkey/XPath-CSS-selector-inspector/XPath-CSS-selector-inspector.user.js)。
 3. **呼出与退出**：
    - 快捷键：macOS 按 **`Option + X`**，Windows 按 **`Alt + X`** 开关定位器；按 **`Esc`** 键可随时关闭并清理高亮框；
-   - 油猴菜单：点击浏览器右上角油猴图标，选择「开启 / 关闭 XPath & CSS 定位器 (Alt+X)」。
+   - 油猴菜单：点击浏览器右上角油猴图标，选择「开启 / 关闭 XPath & CSS 定位器 (Option+X / Alt+X)」。
 
 ---
 
 ## 说明与隐私
 
 - **纯本地运行、零联网**：所有元素选取、路径计算与剪贴板复制均在当前页面完成，不发送任何网络请求。
-- **开源许可**：个人维护的开发辅助工具，以 MIT 协议开源。
+- **开源许可**：个人维护的开发辅助工具，基于 [MIT 协议](../../LICENSE) 开源。

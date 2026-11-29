@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "扩展管理器 - 极简筛选与分组",
   "short_name": "扩展管理器",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "极简纯本地 Chrome 扩展管理器：一键筛选开启中/已关闭/本地开发扩展，支持实时搜索、置顶收藏、场景分组跨设备同步与安全卸载。",
   "permissions": [
     "management",

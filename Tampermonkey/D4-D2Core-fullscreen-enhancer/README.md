@@ -30,13 +30,12 @@ https://www.d2core.com/d4/planner*
 
 ## 安装与使用
 
-1. **安装脚本管理器**：先在浏览器安装 Tampermonkey（油猴）等用户脚本管理器。
-2. **安装脚本**（任选其一）：
-   - GitHub 一键安装：[点击安装 暗黑核-暗黑破坏神4 BD增强](https://raw.githubusercontent.com/iamvicliu/Script/main/Tampermonkey/D4-D2Core-fullscreen-enhancer/D4-D2Core-fullscreen-enhancer.user.js)
-   - 国内 Gitee 镜像：[点击从 Gitee 安装](https://gitee.com/aprilfool/Script/raw/main/Tampermonkey/D4-D2Core-fullscreen-enhancer/D4-D2Core-fullscreen-enhancer.user.js)
+1. **安装并启用脚本管理器**：先在浏览器安装 Tampermonkey（油猴）；新版 Chrome / Edge 需在扩展管理页开启开发者模式并进详情勾选「**允许运行用户脚本（Allow User Scripts）**」。
+2. **一键安装**：[点击安装 暗黑核-暗黑破坏神4 BD增强](https://raw.githubusercontent.com/iamvicliu/Script/main/Tampermonkey/D4-D2Core-fullscreen-enhancer/D4-D2Core-fullscreen-enhancer.user.js)
 3. **开始使用**：打开或刷新暗黑核 BD 规划器页面，点击「全屏」按钮后即可通过顶部切换栏浏览各模块或切换 BD 变体。
 
-## 说明与免责声明
+## 说明与隐私
 
-- 脚本仅调整页面展示，不修改账号、角色或 BD 数据；如遇暗黑核页面改版，部分功能可能需要更新。
-- 个人维护的第三方页面增强工具，以 MIT 协议开源，与暗黑核、暴雪娱乐及《暗黑破坏神4》均无官方关联；实际内容以暗黑核页面为准。
+- **纯本地显示调整、不联网**：脚本只在当前浏览器本地调整页面排版，不联网请求第三方服务器，不读取也不收集账号、角色或 Cookie 数据。
+- 如遇暗黑核页面改版，部分功能可能需要更新。
+- 个人维护的第三方页面增强工具，基于 [MIT 协议](../../LICENSE) 开源，与暗黑核、暴雪娱乐及《暗黑破坏神4》均无官方关联；实际内容以暗黑核页面为准。

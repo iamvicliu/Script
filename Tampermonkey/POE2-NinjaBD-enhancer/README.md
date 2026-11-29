@@ -31,13 +31,12 @@ https://poe.ninja/poe2/profile/<account>/<league>/character/<character>
 
 ## 安装入口
 
-1. **安装脚本管理器**：先在浏览器安装 Tampermonkey（油猴）等用户脚本管理器。
-2. **选择安装源**：
-   - GitHub 一键安装：[点击安装 POE2 NinjaBD增强](https://raw.githubusercontent.com/iamvicliu/Script/main/Tampermonkey/POE2-NinjaBD-enhancer/POE2-NinjaBD-enhancer.user.js)
-   - 国内 Gitee 镜像：[点击从 Gitee 安装](https://gitee.com/aprilfool/Script/raw/main/Tampermonkey/POE2-NinjaBD-enhancer/POE2-NinjaBD-enhancer.user.js)（适合国内网络环境）
+1. **安装并启用脚本管理器**：先在浏览器安装 Tampermonkey（油猴）；新版 Chrome / Edge 需在扩展管理页开启开发者模式并进详情勾选「**允许运行用户脚本（Allow User Scripts）**」。
+2. **一键安装**：[点击安装 POE2 NinjaBD增强](https://raw.githubusercontent.com/iamvicliu/Script/main/Tampermonkey/POE2-NinjaBD-enhancer/POE2-NinjaBD-enhancer.user.js)
 
-## 说明与免责声明
+## 说明与隐私边界
 
-- 脚本只读取 poe.ninja 公开角色页可见信息，不修改或写入任何游戏、账号、客户端或网站数据。
+- **联网与隐私边界**：仅向 `poe.ninja` 读取公开角色与 PoB 数据，以及向 `poe2db.tw` / `cdn.poe2db.tw` 拉取公开中文名称对照；不收集、不读取也不上传任何个人账号、Cookie 或登录凭证。
+- 脚本只读取 poe.ninja 及镜像站公开角色页可见信息，不修改或写入任何游戏、账号、客户端或网站数据。
 - “被动技能”依据永久性、光环、捷、Buff 等标签识别；仅在公开数据中明确看到精魂消耗或保留时才标记为“精魂技能”；缺失字段会隐藏或显示 `-`。
-- 个人维护的页面增强工具，以 MIT 协议开源，与 poe.ninja、Grinding Gear Games、Path of Exile 2、POE2DB 均无官方关联；实际数据以 poe.ninja 页面为准。
+- 个人维护的页面增强工具，基于 [MIT 协议](../../LICENSE) 开源，与 poe.ninja、Grinding Gear Games、Path of Exile 2、POE2DB 均无官方关联；实际数据以 poe.ninja 页面为准。

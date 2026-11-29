@@ -1,13 +1,14 @@
 // ==UserScript==
 // @name         POE2 NinjaBD增强
 // @namespace    local.codex.ninja.poe2
-// @version      1.1.10
-// @updated      2026-07-07 14:47:56
+// @version      1.1.11
+// @updated      2026-11-29 12:00:00
 // @description  在 poe.ninja POE2 BD 页面底部展示可复制的技能表格，并支持技能名称语言切换
 // @author       维克牛
 // @license      MIT
-// @updateURL    https://gitee.com/aprilfool/Script/raw/main/Tampermonkey/POE2-NinjaBD-enhancer/POE2-NinjaBD-enhancer.user.js
-// @downloadURL  https://gitee.com/aprilfool/Script/raw/main/Tampermonkey/POE2-NinjaBD-enhancer/POE2-NinjaBD-enhancer.user.js
+// @homepageURL  https://github.com/iamvicliu/Script/tree/main/Tampermonkey/POE2-NinjaBD-enhancer
+// @updateURL    https://raw.githubusercontent.com/iamvicliu/Script/main/Tampermonkey/POE2-NinjaBD-enhancer/POE2-NinjaBD-enhancer.user.js
+// @downloadURL  https://raw.githubusercontent.com/iamvicliu/Script/main/Tampermonkey/POE2-NinjaBD-enhancer/POE2-NinjaBD-enhancer.user.js
 // @match        *://*/poe2/builds/*
 // @match        *://*/poe2/profile/*/*/character/*
 // @match        *://*/poe2/pob/*
@@ -26,7 +27,7 @@
 (function () {
   "use strict";
 
-  const SCRIPT_VERSION = "1.1.10";
+  const SCRIPT_VERSION = "1.1.11";
   const INSTANCE_KEY = "__POE2_NINJABD_ENHANCER_ACTIVE__";
   const PANEL_ID = "codex-poe2-ninja-skill-panel";
   const existingInstance = window[INSTANCE_KEY];
@@ -38,7 +39,7 @@
 
   const API_ROOT = "https://poe.ninja/poe2/api/profile/characters";
   const STYLE_ID = "codex-poe2-ninja-skill-style";
-  const SCRIPT_UPDATED_AT = "2026-07-07 14:47:56";
+  const SCRIPT_UPDATED_AT = "2026-11-29 12:00:00";
   const DEFAULT_HOSTS = ["poe.ninja", "www.poe.ninja", "poe.show", "www.poe.show", "ninja.710421059.xyz"];
   const MIRROR_HOSTS_KEY = "codex_poe2_ninja_mirror_hosts";
   const NAME_MAP_CACHE_KEY = "codex_poe2_ninja_name_maps_v1";
@@ -403,6 +404,9 @@
   }
 
   function shouldActivate() {
+    if (!mirrorHosts().includes(normalizeHost(location.hostname))) {
+      return false;
+    }
     const route = parseCharacterLink(location.href);
     if (route) {
       currentRoute = route;
@@ -420,8 +424,15 @@
     return `https://poe.ninja/poe2/pob/raw/${encodeURIComponent(route.pobCodeId)}`;
   }
 
+  const MAX_POB_INPUT_CHARS = 2 * 1024 * 1024;
+  const MAX_POB_DECOMPRESSED_BYTES = 10 * 1024 * 1024;
+
   function base64UrlToBytes(value) {
-    const normalized = cleanText(value).replace(/-/g, "+").replace(/_/g, "/");
+    const raw = String(value ?? "").replace(/\s+/g, "");
+    if (raw.length > MAX_POB_INPUT_CHARS) {
+      throw new Error("PoB 代码体积过大，已取消解析。");
+    }
+    const normalized = raw.replace(/-/g, "+").replace(/_/g, "/").replace(/[^A-Za-z0-9+/=]/g, "");
     const padded = normalized + "=".repeat((4 - normalized.length % 4) % 4);
     const binary = atob(padded);
     const bytes = new Uint8Array(binary.length);
@@ -429,13 +440,43 @@
     return bytes;
   }
 
+  async function decompressWithLimit(bytes, format) {
+    const stream = new Blob([bytes]).stream().pipeThrough(new DecompressionStream(format));
+    const reader = stream.getReader();
+    const chunks = [];
+    let total = 0;
+    while (true) {
+      const { value, done } = await reader.read();
+      if (done) break;
+      if (value) {
+        total += value.byteLength;
+        if (total > MAX_POB_DECOMPRESSED_BYTES) {
+          try { await reader.cancel(); } catch (_) {}
+          throw new Error("PoB 解压后体积超过安全上限，已中止解析。");
+        }
+        chunks.push(value);
+      }
+    }
+    const merged = new Uint8Array(total);
+    let offset = 0;
+    for (const chunk of chunks) {
+      merged.set(chunk, offset);
+      offset += chunk.byteLength;
+    }
+    return new TextDecoder().decode(merged);
+  }
+
   async function inflatePobCode(value) {
     const bytes = base64UrlToBytes(value);
-    if (typeof DecompressionStream === "function") {
-      const stream = new Blob([bytes]).stream().pipeThrough(new DecompressionStream("deflate"));
-      return new Response(stream).text();
+    if (typeof DecompressionStream !== "function") {
+      throw new Error("当前浏览器不支持 DecompressionStream，无法在脚本内解压 PoB。");
     }
-    throw new Error("当前浏览器不支持 DecompressionStream，无法在脚本内解压 PoB。");
+    try {
+      return await decompressWithLimit(bytes, "deflate");
+    } catch (err) {
+      if (err && /上限/.test(String(err.message))) throw err;
+      return decompressWithLimit(bytes, "deflate-raw");
+    }
   }
 
   function parseXml(value) {
@@ -2098,15 +2139,17 @@
       empty.textContent = "没有读取到技能数据。";
       skillSection.appendChild(empty);
     }
+    const safeClassName = (val) => String(val || "").replace(/[^a-zA-Z0-9_-]/g, "");
     for (const row of rows) {
       const card = document.createElement("article");
-      card.className = `codex-skill-card ${row.skillTypeClass || ""}`.trim();
+      const skillClass = safeClassName(row.skillTypeClass);
+      card.className = `codex-skill-card ${skillClass}`.trim();
       card.dataset.index = String(row.originalIndex);
       card.innerHTML = `
         <div class="codex-top">
-          <span class="codex-type-badge ${row.skillTypeClass || ""}">${row.skillType}</span>
+          <span class="codex-type-badge ${skillClass}">${escapeHtml(row.skillType)}</span>
           <span class="codex-name"></span>
-          <span class="codex-meta">Lv${row.level} / ${row.quality} / ${row.sockets}孔</span>
+          <span class="codex-meta">Lv${escapeHtml(row.level)} / ${escapeHtml(row.quality)} / ${escapeHtml(row.sockets)}孔</span>
         </div>
         <div class="codex-line codex-tags"><span class="codex-line-label">标签</span>${escapeHtml(localizedModText(row.tags || "-"))}</div>
         ${row.requirements ? `<div class="codex-line codex-req"><span class="codex-line-label">需求</span>${escapeHtml(localizedModText(row.requirements))}</div>` : ""}
@@ -2138,11 +2181,11 @@
           const tr = document.createElement("tr");
           tr.innerHTML = `
             <td class="codex-index">${index + 1}</td>
-            <td class="codex-insert-type codex-insert-type-${typeClass}">${item.rowType}</td>
+            <td class="codex-insert-type codex-insert-type-${typeClass}">${escapeHtml(item.rowType)}</td>
             <td class="codex-insert-name"></td>
-            <td class="codex-level">${item.level !== "-" ? `Lv${item.level}` : "-"}</td>
-            <td class="codex-quality">${item.quality || "-"}</td>
-            <td class="codex-sockets">${item.sockets || "-"}</td>
+            <td class="codex-level">${item.level !== "-" ? `Lv${escapeHtml(item.level)}` : "-"}</td>
+            <td class="codex-quality">${escapeHtml(item.quality || "-")}</td>
+            <td class="codex-sockets">${escapeHtml(item.sockets || "-")}</td>
             <td class="codex-details">${escapeHtml(item.details?.length ? item.details.map(localizedModText).join(" / ") : "-")}</td>
             <td class="codex-requirements">${escapeHtml(localizedModText(item.requirements || "-"))}</td>
           `;
@@ -2256,14 +2299,19 @@
 
   async function copyText(value) {
     if (!value) return false;
-    try {
-      if (typeof GM_setClipboard === "function") {
-        GM_setClipboard(value);
+    if (navigator.clipboard && typeof navigator.clipboard.writeText === "function") {
+      try {
+        await navigator.clipboard.writeText(value);
         return true;
-      }
-      await navigator.clipboard.writeText(value);
-      return true;
-    } catch (_) {
+      } catch (_) {}
+    }
+    if (typeof GM_setClipboard === "function") {
+      try {
+        GM_setClipboard(value, "text");
+        return true;
+      } catch (_) {}
+    }
+    try {
       const textarea = document.createElement("textarea");
       textarea.value = value;
       textarea.style.position = "fixed";
@@ -2273,6 +2321,8 @@
       const ok = document.execCommand("copy");
       textarea.remove();
       return ok;
+    } catch (_) {
+      return false;
     }
   }
 
@@ -2325,6 +2375,7 @@
   }
 
   async function onPanelClick(event) {
+    if (!event.isTrusted) return;
     const button = event.target.closest("button");
     if (!button) return;
     event.preventDefault();
@@ -2367,7 +2418,7 @@
     refresh({ showLoading: true }).catch((error) => {
       console.warn("POE2 NinjaBD增强读取失败", error);
       ensurePanel().then((root) => {
-        root.querySelector(".codex-body").innerHTML = `<div class="codex-skill-card">读取失败：${cleanText(error?.message || error)}</div>`;
+        root.querySelector(".codex-body").innerHTML = `<div class="codex-skill-card">读取失败：${escapeHtml(cleanText(error?.message || error))}</div>`;
       }).catch(console.warn);
     });
     let lastHref = location.href;

@@ -10,7 +10,6 @@
 - 四个模块可以在全屏状态下直接切换，无需反复退出全屏。
 - 总览和雇佣兵普通页面增加“全屏”入口。
 - 全屏顶部可以直接切换当前 BD 的不同变体。
-- ESC键快速退出全屏
 
 ### 巅峰信息保留
 
@@ -21,16 +20,14 @@
 ### 操作体验
 
 - 切换模块时使用平滑过渡，避免露出底层页面或连续闪烁。
-- 支持点击“退出全屏”返回普通页面。
-- 支持按 `Esc` 退出当前全屏。
+- 支持点击“退出全屏”或按 `Esc` 键快速返回普通页面。
 - 保留技能树、巅峰盘原有的拖动、缩放、搜索和属性统计功能。
 
 ## 安装入口
 
+- 安装前提：先在浏览器安装 Tampermonkey（油猴）；Chrome / Edge 新版需进扩展详情页开启「允许运行用户脚本」。
 - GitHub 直装地址：
   `https://raw.githubusercontent.com/iamvicliu/Script/main/Tampermonkey/D4-D2Core-fullscreen-enhancer/D4-D2Core-fullscreen-enhancer.user.js`
-- 国内用户可从 Gitee 镜像安装：
-  `https://gitee.com/aprilfool/Script/raw/main/Tampermonkey/D4-D2Core-fullscreen-enhancer/D4-D2Core-fullscreen-enhancer.user.js`
 
 ## 使用方法
 
@@ -50,7 +47,8 @@ https://www.d2core.com/d4/planner*
 - 脚本只调整页面显示，不会修改账号、角色或 BD 数据。
 - 如果暗黑核以后改版，部分功能可能需要更新。
 
-## 免责声明
+## 免责声明与隐私
 
+- 纯本地调整页面展示，不联网、不收集也不修改任何账号、角色或 BD 数据；以 MIT 协议开源。
 - 本脚本是第三方浏览器页面增强工具，与暗黑核、暴雪娱乐及《暗黑破坏神4》均无官方关联。
 - 页面内容及 BD 数据以暗黑核实际显示为准。

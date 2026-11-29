@@ -24,7 +24,7 @@
 
 ## 安装与使用
 
-- 安装前提：先在浏览器安装 Tampermonkey（油猴）等用户脚本管理器。
+- 安装前提：先在浏览器安装 Tampermonkey（油猴）；Chrome / Edge 新版需进扩展详情页开启「允许运行用户脚本」。
 - GitHub 直装地址：
   `https://raw.githubusercontent.com/iamvicliu/Script/main/Tampermonkey/GitHub-enhancer/GitHub-enhancer.user.js`
 - 使用方式：安装启用后打开任意 GitHub 页面即可生效；点击浏览器油猴图标，按中文功能名即可单独开关各项功能或切换配色，修改后立刻生效无需刷新。

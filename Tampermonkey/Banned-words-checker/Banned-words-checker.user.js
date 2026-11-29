@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         违禁词检查助手（纯本地无限次）
 // @namespace    https://github.com/iamvicliu/Script/tree/main/Tampermonkey/Banned-words-checker
-// @version      0.3.0
+// @version      0.3.1
 // @description  按 Option+Shift+W (Alt+Shift+W) 或通过篡改猴菜单呼出：纯本地离线检测广告法极限词、功效夸大词、平台引流词，支持一键下载缓存开源扩展词库、按上游提交时间检查更新与输入框无损扫描，永久离线不限次
 // @author       维克牛
 // @license      MIT
@@ -16,7 +16,6 @@
 // @connect      raw.githubusercontent.com
 // @connect      fastly.jsdelivr.net
 // @connect      api.github.com
-// @connect      *
 // @run-at       document-idle
 // ==/UserScript==
 
@@ -243,15 +242,25 @@
     ];
   }
 
+  const MAX_WORD_LENGTH = 64;
+  const MAX_SOURCE_WORDS = 20000;
+  const MAX_TOTAL_TRIE_WORDS = 80000;
+  const MAX_CUSTOM_REMOTE_URLS = 20;
+  const MAX_REMOTE_BYTES = 2 * 1024 * 1024;
+
   function parseCustomWords(text) {
-    return Array.from(
-      new Set(
-        text
-          .split(/[\n,，、;；]+/)
-          .map((w) => w.trim())
-          .filter((w) => w.length > 0)
-      )
-    );
+    const out = [];
+    const seen = new Set();
+    for (const raw of String(text || '').split(/[\n,，、;；]+/)) {
+      const w = raw.trim();
+      if (w.length < 2 || w.length > MAX_WORD_LENGTH) continue;
+      const key = w.toLowerCase();
+      if (seen.has(key)) continue;
+      seen.add(key);
+      out.push(w);
+      if (out.length >= MAX_SOURCE_WORDS) break;
+    }
+    return out;
   }
 
   function parseRemoteTxt(rawText) {
@@ -260,12 +269,13 @@
     const lines = String(rawText || '').split(/\r?\n/);
     for (const line of lines) {
       const w = line.trim().replace(/,$/, '').trim();
-      // 过滤空行、注释行与单字词（防止大词库单字造成全页误报）
-      if (!w || w.length < 2 || w.startsWith('#') || w.startsWith('//')) continue;
+      // 过滤空行、注释行、单字及超长异常词条
+      if (!w || w.length < 2 || w.length > MAX_WORD_LENGTH || w.startsWith('#') || w.startsWith('//')) continue;
       const key = w.toLowerCase();
       if (!seen.has(key)) {
         seen.add(key);
         out.push(w);
+        if (out.length >= MAX_SOURCE_WORDS) break;
       }
     }
     return out;
@@ -276,17 +286,101 @@
       .replace(/&/g, '&amp;')
       .replace(/</g, '&lt;')
       .replace(/>/g, '&gt;')
-      .replace(/"/g, '&quot;');
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;');
+  }
+
+  function safeCssColor(val, fallback) {
+    const s = String(val || '').trim();
+    return /^#[0-9a-fA-F]{3,8}$/.test(s) ? s : fallback;
+  }
+
+  function isBlockedIpOrHost(hostname) {
+    const raw = String(hostname || '').trim().toLowerCase().replace(/^\[|\]$/g, '');
+    if (!raw) return true;
+    const host = raw.split('%')[0];
+    if (
+      host === 'localhost' ||
+      host.endsWith('.localhost') ||
+      host.endsWith('.local') ||
+      host.endsWith('.internal') ||
+      host.endsWith('.lan') ||
+      host.endsWith('.home.arpa') ||
+      !host.includes('.')
+    ) {
+      return true;
+    }
+    // 拦截纯数字、八进制、十六进制编码 IP（例如 2130706433 / 0x7f000001 / 0177.0.0.1）
+    if (/^\d+$/.test(host) || /^0x[0-9a-f]+$/i.test(host)) return true;
+    if (/^0\d+\./.test(host) || /\.0\d+/.test(host)) return true;
+    const ipv4 = host.match(/^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/);
+    if (ipv4) {
+      const [a, b] = [Number(ipv4[1]), Number(ipv4[2])];
+      if (ipv4.slice(1).some((p) => Number(p) > 255)) return true;
+      if (
+        a === 0 ||
+        a === 10 ||
+        a === 127 ||
+        (a === 100 && b >= 64 && b <= 127) ||
+        (a === 169 && b === 254) ||
+        (a === 172 && b >= 16 && b <= 31) ||
+        (a === 192 && b === 168) ||
+        (a === 198 && (b === 18 || b === 19)) ||
+        a >= 224
+      ) {
+        return true;
+      }
+    }
+    if (host.includes(':')) {
+      if (
+        host === '::' ||
+        host === '::1' ||
+        host.startsWith('fe80:') ||
+        host.startsWith('fc') ||
+        host.startsWith('fd') ||
+        host.startsWith('::ffff:')
+      ) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  function validateRemoteUrl(raw) {
+    try {
+      const parsed = new URL(String(raw || '').trim());
+      if (parsed.protocol !== 'https:') {
+        return { ok: false, reason: '仅支持公网 HTTPS 协议的词库链接' };
+      }
+      if (parsed.username || parsed.password) {
+        return { ok: false, reason: '链接不得包含用户名或密码' };
+      }
+      if (isBlockedIpOrHost(parsed.hostname)) {
+        return { ok: false, reason: '不允许添加本地、局域网或内网地址' };
+      }
+      return { ok: true, url: parsed.href };
+    } catch (_) {
+      return { ok: false, reason: '请输入有效的公网 HTTPS 词库链接' };
+    }
   }
 
   function fetchRequest(url, method = 'GET') {
+    const check = validateRemoteUrl(url);
+    if (!check.ok) {
+      return Promise.reject(new Error(check.reason));
+    }
     return new Promise((resolve, reject) => {
       GM_xmlhttpRequest({
         method,
-        url,
+        url: check.url,
+        anonymous: true,
         timeout: 15000,
         onload(resp) {
           if (resp.status >= 200 && resp.status < 300) {
+            if ((resp.responseText || '').length > MAX_REMOTE_BYTES) {
+              reject(new Error('词库文件超过 2MB 限制，已中止加载'));
+              return;
+            }
             resolve(resp);
           } else {
             reject(new Error(`HTTP ${resp.status}`));
@@ -405,7 +499,10 @@
     let count = 0;
 
     const insert = (word, meta) => {
-      const lower = word.toLowerCase();
+      if (count >= MAX_TOTAL_TRIE_WORDS) return;
+      const w = String(word || '').trim();
+      if (w.length < 2 || w.length > MAX_WORD_LENGTH) return;
+      const lower = w.toLowerCase();
       let node = root;
       for (let i = 0; i < lower.length; i++) {
         const ch = lower[i];
@@ -722,13 +819,16 @@
 
     const renderPill = (id, name, count, color, bg) => {
       const checked = enabledCats.has(id);
+      const safeId = escapeHtml(id);
+      const safeColor = safeCssColor(color, '#374151');
+      const safeBg = safeCssColor(bg, '#f3f4f6');
       const style = checked
-        ? `background:${bg};border-color:${color}55;color:${color};font-weight:600;`
+        ? `background:${safeBg};border-color:${safeColor}55;color:${safeColor};font-weight:600;`
         : `background:#f3f4f6;border-color:#e5e7eb;color:#6b7280;`;
       return `
         <label class="cat-pill" style="${style}">
-          <input type="checkbox" data-cat="${id}" ${checked ? 'checked' : ''} />
-          <span class="dot" style="background:${color}"></span>
+          <input type="checkbox" data-cat="${safeId}" ${checked ? 'checked' : ''} />
+          <span class="dot" style="background:${safeColor}"></span>
           <span>${escapeHtml(name)} (${count})</span>
         </label>
       `;
@@ -742,10 +842,13 @@
     if (activeTab === 'page') {
       const listHtml = pageMatches.length === 0
         ? `<div class="empty">当前网页未发现已勾选分类的违禁/敏感词 ✅<br><span class="sub">当前已启用 ${activeTotalWords.toLocaleString()} 词 · 可在「扩展词库」按需下载更多分类</span></div>`
-        : pageMatches.map((item, idx) => `
-            <div class="hit-row" data-idx="${idx}" style="border-left:3px solid ${item.color}">
+        : pageMatches.map((item, idx) => {
+            const safeColor = safeCssColor(item.color, '#374151');
+            const safeBg = safeCssColor(item.bg, '#f3f4f6');
+            return `
+            <div class="hit-row" data-idx="${idx}" style="border-left:3px solid ${safeColor}">
               <div class="hit-left">
-                <span class="word-chip" style="background:${item.bg};color:${item.color}">${escapeHtml(item.word)}</span>
+                <span class="word-chip" style="background:${safeBg};color:${safeColor}">${escapeHtml(item.word)}</span>
                 <span class="cat-tag">${escapeHtml(item.catName)}${item.inInput ? ' · 含输入框' : ''}</span>
               </div>
               <div class="hit-right">
@@ -753,7 +856,8 @@
                 <button class="mini-btn" data-jump="${idx}">定位</button>
               </div>
             </div>
-          `).join('');
+          `;
+          }).join('');
 
       bodyHtml = `
         <div class="toolbar">
@@ -792,22 +896,24 @@
         const updateTag = entry?.hasUpdate
           ? `<span class="update-pill">有新内容</span>`
           : '';
+        const safeId = escapeHtml(src.id);
+        const safeColor = safeCssColor(src.color, '#374151');
         const delCustomBtn = src.isCustomUrl
-          ? `<button class="mini-btn danger" data-del-url="${src.id}">删</button>`
+          ? `<button class="mini-btn danger" data-del-url="${safeId}">删</button>`
           : '';
         return `
-          <div class="remote-row" style="border-left:3px solid ${src.color}">
+          <div class="remote-row" style="border-left:3px solid ${safeColor}">
             <div class="remote-meta">
               <div class="remote-title">
-                <span class="dot" style="background:${src.color}"></span>
+                <span class="dot" style="background:${safeColor}"></span>
                 <span>${escapeHtml(src.name)}</span>
                 ${updateTag}
               </div>
               <div class="remote-sub">${escapeHtml(parts.join(' · '))}</div>
             </div>
             <div class="remote-ops">
-              <button class="mini-btn ${entry?.hasUpdate ? 'highlight' : ''}" data-sync-one="${src.id}">${hasWords ? '更新' : '下载'}</button>
-              ${hasWords ? `<button class="mini-btn" data-clear-one="${src.id}">移除</button>` : ''}
+              <button class="mini-btn ${entry?.hasUpdate ? 'highlight' : ''}" data-sync-one="${safeId}">${hasWords ? '更新' : '下载'}</button>
+              ${hasWords ? `<button class="mini-btn" data-clear-one="${safeId}">移除</button>` : ''}
               ${delCustomBtn}
             </div>
           </div>
@@ -840,13 +946,17 @@
       `;
     }
 
+    const safeTop = Number.isFinite(Number(panelPos.top)) ? Number(panelPos.top) : 16;
+    const safeLeft = Number.isFinite(Number(panelPos.left)) ? Number(panelPos.left) : null;
+    const safeRight = Number.isFinite(Number(panelPos.right)) ? Number(panelPos.right) : 16;
+
     shadowRoot.innerHTML = `
       <style>
         :host { all: initial; }
         .panel {
           position: fixed;
-          top: ${panelPos.top}px;
-          ${panelPos.left !== null ? `left: ${panelPos.left}px;` : `right: ${panelPos.right}px;`}
+          top: ${safeTop}px;
+          ${safeLeft !== null ? `left: ${safeLeft}px;` : `right: ${safeRight}px;`}
           width: 486px;
           max-width: calc(100vw - 32px);
           max-height: calc(100vh - 40px);
@@ -1228,7 +1338,8 @@
           updateTextCheck();
         }
       });
-      shadowRoot.getElementById('btn-copy-clean')?.addEventListener('click', async () => {
+      shadowRoot.getElementById('btn-copy-clean')?.addEventListener('click', async (e) => {
+        if (!e.isTrusted) return;
         const raw = textarea?.value || '';
         const { cleaned } = analyzePlainText(raw);
         try {
@@ -1243,7 +1354,8 @@
       const allSources = getAllRemoteSources();
 
       shadowRoot.querySelectorAll('button[data-sync-one]').forEach((btn) => {
-        btn.addEventListener('click', async () => {
+        btn.addEventListener('click', async (e) => {
+          if (!e.isTrusted) return;
           const src = allSources.find((s) => s.id === btn.dataset.syncOne);
           if (!src) return;
           btn.disabled = true;
@@ -1263,7 +1375,8 @@
       });
 
       shadowRoot.querySelectorAll('button[data-clear-one]').forEach((btn) => {
-        btn.addEventListener('click', () => {
+        btn.addEventListener('click', (e) => {
+          if (!e.isTrusted) return;
           const id = btn.dataset.clearOne;
           delete remoteCache[id];
           enabledCats.delete(id);
@@ -1274,7 +1387,8 @@
       });
 
       shadowRoot.querySelectorAll('button[data-del-url]').forEach((btn) => {
-        btn.addEventListener('click', () => {
+        btn.addEventListener('click', (e) => {
+          if (!e.isTrusted) return;
           const id = btn.dataset.delUrl;
           customRemoteUrls = customRemoteUrls.filter((u) => u.id !== id);
           delete remoteCache[id];
@@ -1301,11 +1415,13 @@
         if (s) s.textContent = `成功拉取 ${ok}/${list.length} 个词库（共 ${totalWords.toLocaleString()} 词）✅`;
       };
 
-      shadowRoot.getElementById('btn-sync-all')?.addEventListener('click', () => {
+      shadowRoot.getElementById('btn-sync-all')?.addEventListener('click', (e) => {
+        if (!e.isTrusted) return;
         batchSync(allSources);
       });
 
-      shadowRoot.getElementById('btn-check-updates')?.addEventListener('click', async () => {
+      shadowRoot.getElementById('btn-check-updates')?.addEventListener('click', async (e) => {
+        if (!e.isTrusted) return;
         const btn = shadowRoot.getElementById('btn-check-updates');
         if (btn) { btn.disabled = true; btn.textContent = '检查中...'; }
         let updatedCount = 0;
@@ -1327,7 +1443,8 @@
         }
       });
 
-      shadowRoot.getElementById('btn-clear-all-remote')?.addEventListener('click', () => {
+      shadowRoot.getElementById('btn-clear-all-remote')?.addEventListener('click', (e) => {
+        if (!e.isTrusted) return;
         for (const src of allSources) {
           delete remoteCache[src.id];
           enabledCats.delete(src.id);
@@ -1337,22 +1454,33 @@
         renderPanel();
       });
 
-      shadowRoot.getElementById('btn-add-url')?.addEventListener('click', async () => {
+      shadowRoot.getElementById('btn-add-url')?.addEventListener('click', async (e) => {
+        if (!e.isTrusted) return;
         const nameInput = shadowRoot.getElementById('new-url-name');
         const hrefInput = shadowRoot.getElementById('new-url-href');
-        const name = (nameInput?.value || '').trim() || '自定义远程词库';
-        const url = (hrefInput?.value || '').trim();
-        if (!/^https?:\/\//i.test(url)) {
-          setStatus('请输入有效的 http(s) 词库链接');
+        const name = (nameInput?.value || '').trim().slice(0, 40) || '自定义远程词库';
+        const rawUrl = (hrefInput?.value || '').trim();
+        const check = validateRemoteUrl(rawUrl);
+        if (!check.ok) {
+          setStatus(check.reason);
+          return;
+        }
+        if (customRemoteUrls.some((item) => item.url === check.url)) {
+          setStatus('该词库链接已存在');
+          return;
+        }
+        if (customRemoteUrls.length >= MAX_CUSTOM_REMOTE_URLS) {
+          setStatus(`最多只可添加 ${MAX_CUSTOM_REMOTE_URLS} 个自定义词库`);
           return;
         }
         const id = `remote_custom_${Date.now()}`;
-        customRemoteUrls.push({ id, name, url });
+        customRemoteUrls.push({ id, name, url: check.url });
         saveCustomRemoteUrls();
         renderPanel();
       });
     } else if (activeTab === 'custom') {
-      shadowRoot.getElementById('btn-save-custom')?.addEventListener('click', () => {
+      shadowRoot.getElementById('btn-save-custom')?.addEventListener('click', (e) => {
+        if (!e.isTrusted) return;
         const input = shadowRoot.getElementById('custom-words-input');
         saveCustomWordsText(input ? input.value : '');
         const count = parseCustomWords(customWordsText).length;
@@ -1385,7 +1513,7 @@
       ? '未发现敏感/违禁词 ✅'
       : `命中 <b>${total}</b> 处（${hits.length} 个词）`;
     hitsEl.innerHTML = hits.map((h) => (
-      `<span class="word-chip" style="background:${h.bg};color:${h.color}">${escapeHtml(h.word)} ×${h.count}</span>`
+      `<span class="word-chip" style="background:${safeCssColor(h.bg, '#f3f4f6')};color:${safeCssColor(h.color, '#374151')}">${escapeHtml(h.word)} ×${h.count}</span>`
     )).join('');
   }
 
@@ -1396,7 +1524,7 @@
       host = document.createElement('div');
       host.id = HOST_ID;
       document.documentElement.appendChild(host);
-      shadowRoot = host.attachShadow({ mode: 'open' });
+      shadowRoot = host.attachShadow({ mode: 'closed' });
     }
     if (activeTab === 'page') {
       scanCurrentPage();
@@ -1414,6 +1542,7 @@
   }
 
   document.addEventListener('keydown', (e) => {
+    if (!e.isTrusted || e.isComposing || e.keyCode === 229) return;
     if (e.altKey && e.shiftKey && !e.ctrlKey && !e.metaKey && e.code === 'KeyW') {
       e.preventDefault();
       togglePanel();

@@ -1,12 +1,15 @@
 // ==UserScript==
 // @name         PoEDB / POE2DB 多语言信息助手
 // @namespace    http://tampermonkey.net/
-// @version      3.5.2
-// @lastUpdated  2026-07-26 04:12:00 +08:00
+// @version      3.5.3
+// @lastUpdated  2026-11-29 12:00:00 +08:00
 // @description  PoEDB/POE2DB 多语言名称、三语搜索与复制助手
 // @author       维克牛
 // @contact      https://nga.178.com/nuke.php?func=ucp&uid=6888984
 // @contributor  Codex optimized
+// @homepageURL  https://github.com/iamvicliu/Script/tree/main/Tampermonkey
+// @updateURL    https://raw.githubusercontent.com/iamvicliu/Script/main/Tampermonkey/POE2DB-multilingual-helper.user.js
+// @downloadURL  https://raw.githubusercontent.com/iamvicliu/Script/main/Tampermonkey/POE2DB-multilingual-helper.user.js
 // @match        https://poe2db.tw/*
 // @match        https://poedb.tw/*
 // @grant        GM_xmlhttpRequest

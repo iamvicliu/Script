@@ -1,13 +1,14 @@
 // ==UserScript==
 // @name         POE2 WeGameBD增强
 // @namespace    local.codex.wegame.poe2
-// @version      1.1.11
-// @updated      2026-07-07 13:59:33
+// @version      1.1.12
+// @updated      2026-11-29 12:00:00
 // @description  在 WeGame 流放之路2 BD 分享页底部展示可复制的文字版技能信息
 // @author       维克牛
 // @license      MIT
-// @updateURL    https://gitee.com/aprilfool/Script/raw/main/Tampermonkey/POE2-WeGameBD-enhancer/POE2-WeGameBD-enhancer.user.js
-// @downloadURL  https://gitee.com/aprilfool/Script/raw/main/Tampermonkey/POE2-WeGameBD-enhancer/POE2-WeGameBD-enhancer.user.js
+// @homepageURL  https://github.com/iamvicliu/Script/tree/main/Tampermonkey/POE2-WeGameBD-enhancer
+// @updateURL    https://raw.githubusercontent.com/iamvicliu/Script/main/Tampermonkey/POE2-WeGameBD-enhancer/POE2-WeGameBD-enhancer.user.js
+// @downloadURL  https://raw.githubusercontent.com/iamvicliu/Script/main/Tampermonkey/POE2-WeGameBD-enhancer/POE2-WeGameBD-enhancer.user.js
 // @match        https://www.wegame.com.cn/helper/poe2/*
 // @run-at       document-idle
 // @grant        GM_setClipboard
@@ -23,7 +24,7 @@
   const API_BASE = "https://www.wegame.com.cn/api/v1/wegame.pallas.poe2.Profile";
   const PANEL_ID = "codex-poe2-skill-text-panel";
   const STYLE_ID = "codex-poe2-skill-text-style";
-  const SCRIPT_UPDATED_AT = "2026-07-07 13:59:33";
+  const SCRIPT_UPDATED_AT = "2026-11-29 12:00:00";
   const COLLAPSE_STORAGE_KEY = "codex-poe2-wegamebd-collapse-v1";
   const NAME_LANGS = ["cn", "tw", "us"];
   const NAME_LANG_LABELS = { cn: "简体", tw: "繁体", us: "EN" };
@@ -1931,16 +1932,16 @@
         card.querySelector(".codex-skill-name").textContent = localizedName(row.name);
         card.querySelector(".codex-skill-meta").textContent = `Lv${row.level} / ${row.quality} / ${row.sockets}孔`;
         const tags = card.querySelector(".codex-skill-tags");
-        tags.innerHTML = `<span class="codex-skill-label">标签</span>${row.tags || "-"}`;
+        tags.innerHTML = `<span class="codex-skill-label">标签</span>${escapeHtml(row.tags || "-")}`;
         const requirements = card.querySelector(".codex-skill-requirements");
         if (row.requirements) {
-          requirements.innerHTML = `<span class="codex-skill-label">需求</span>${row.requirements}`;
+          requirements.innerHTML = `<span class="codex-skill-label">需求</span>${escapeHtml(row.requirements)}`;
         } else {
           requirements.remove();
         }
         const details = card.querySelector(".codex-skill-details");
         if (row.details?.length) {
-          details.innerHTML = `<span class="codex-skill-label">属性</span>${row.details.join(" / ")}`;
+          details.innerHTML = `<span class="codex-skill-label">属性</span>${escapeHtml(row.details.join(" / "))}`;
         } else {
           details.remove();
         }
@@ -2057,6 +2058,7 @@
         panel.addEventListener(type, stopPanelPointerEvent, true);
       });
       panel.addEventListener("click", async (event) => {
+        if (!event.isTrusted) return;
         const button = event.target.closest("button");
         if (!button) return;
         event.preventDefault();

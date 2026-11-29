@@ -39,6 +39,40 @@ function buildTargetUrl({ secure, domain, path }) {
   return proto + host + normPath;
 }
 
+const MULTI_LABEL_PUBLIC_SUFFIXES = new Set([
+  'com.cn', 'net.cn', 'org.cn', 'gov.cn', 'edu.cn', 'ac.cn',
+  'co.uk', 'org.uk', 'ac.uk', 'gov.uk',
+  'co.jp', 'ne.jp', 'or.jp', 'ac.jp', 'go.jp',
+  'com.hk', 'org.hk', 'edu.hk', 'gov.hk',
+  'com.tw', 'org.tw', 'edu.tw', 'gov.tw',
+  'com.au', 'net.au', 'org.au', 'edu.au', 'gov.au',
+  'co.kr', 'or.kr', 'go.kr',
+  'com.sg', 'org.sg', 'edu.sg', 'gov.sg',
+  'com.br', 'com.mx', 'co.in', 'co.nz', 'co.za'
+]);
+
+function isIpOrLocalhost(host) {
+  const h = String(host || '').toLowerCase().replace(/^\[|\]$/g, '');
+  if (!h || h === 'localhost' || h.endsWith('.localhost')) return true;
+  if (/^\d{1,3}(?:\.\d{1,3}){3}$/.test(h)) return true;
+  return h.includes(':');
+}
+
+function isDomainAllowedForHost(domain, host) {
+  const h = String(host || '').trim().toLowerCase().replace(/^\.+|\.+$/g, '');
+  const rawD = String(domain || '').trim().toLowerCase();
+  if (!h || !rawD) return false;
+  if (/[\s/\\:?#@]/.test(rawD) || /[\u0000-\u001f\u007f]/.test(rawD)) return false;
+  const d = rawD.replace(/^\.+|\.+$/g, '');
+  if (!d) return false;
+  if (isIpOrLocalhost(h)) return d === h;
+  if (d === h) return true;
+  if (!h.endsWith('.' + d)) return false;
+  if (!d.includes('.')) return false;
+  if (MULTI_LABEL_PUBLIC_SUFFIXES.has(d)) return false;
+  return true;
+}
+
 function normalizeSameSite(raw) {
   if (!raw || typeof raw !== 'string') return 'unspecified';
   const s = raw.trim().toLowerCase();
@@ -314,7 +348,9 @@ function createCookieCard(c) {
 
   const preview = document.createElement('div');
   preview.className = 'sum-preview';
-  preview.textContent = c.value ? c.value : '（空值）';
+  preview.textContent = c.value
+    ? `••••••••（共 ${c.value.length} 字符，点击展开查看）`
+    : '（空值）';
   sum.appendChild(preview);
 
   det.appendChild(sum);
@@ -461,12 +497,17 @@ function createCookieCard(c) {
   btnSave.className = 'btn primary';
   btnSave.textContent = '保存修改';
   btnSave.onclick = async () => {
-    const newPath = pathIn.value.trim() || '/';
+    const rawPath = pathIn.value.trim() || '/';
+    const newPath = rawPath.startsWith('/') ? rawPath : `/${rawPath}`;
     const newDomain = c.hostOnly ? '' : domIn.value.trim();
     const newSecure = secCb.checked;
     const newHttpOnly = httpCb.checked;
     const sameSite = normalizeSameSite(c.sameSite);
 
+    if (!c.hostOnly && newDomain && !isDomainAllowedForHost(newDomain, currentHost)) {
+      showToast('保存失败：不允许写入不属于当前网站的域名。原有数据完好未改动。', 'error');
+      return;
+    }
     if (sameSite === 'no_restriction' && !newSecure) {
       showToast('保存失败：这条 Cookie 允许跨站发送，必须同时勾选“仅 HTTPS”。原有数据完好未改动，请勾选后重试。', 'error');
       return;
@@ -702,11 +743,19 @@ function openImportDialog() {
   $('import-json').focus();
 }
 
+function confirmBulkCookieCopy(list, actionDesc) {
+  const hasHttpOnly = list.some((c) => c.httpOnly);
+  if (list.length <= 1 && !hasHttpOnly) return true;
+  const riskHint = hasHttpOnly ? '（包含受保护登录凭证）' : '';
+  return window.confirm(`即将把当前网站的 ${list.length} 条 Cookie${riskHint}复制到系统剪贴板（${actionDesc}），确定继续吗？`);
+}
+
 function copyHeaderCookies(list, label) {
   if (!list.length) {
     showToast('当前没有可复制的 Cookie');
     return;
   }
+  if (!confirmBulkCookieCopy(list, '文本格式')) return;
   const headerStr = list.map((c) => `${c.name}=${c.value}`).join('; ');
   copyToClipboard(headerStr, `已复制${label}共 ${list.length} 条 Cookie，可直接粘贴使用`);
 }
@@ -716,7 +765,12 @@ function copyJsonCookies() {
     showToast('当前网站暂无 Cookie，无需导出');
     return;
   }
+  if (!confirmBulkCookieCopy(allCookies, 'JSON 完整备份')) return;
   copyToClipboard(JSON.stringify(allCookies, null, 2), `已复制全部 ${allCookies.length} 条完整备份（JSON 格式），可随时粘贴恢复`);
+}
+
+function cleanNetscapeField(val) {
+  return String(val ?? '').replace(/[\t\r\n]+/g, ' ');
 }
 
 function copyNetscapeCookies() {
@@ -724,12 +778,21 @@ function copyNetscapeCookies() {
     showToast('当前网站暂无 Cookie，无需导出');
     return;
   }
+  if (!confirmBulkCookieCopy(allCookies, '下载器格式')) return;
   const lines = ['# Netscape HTTP Cookie File'];
   for (const c of allCookies) {
     const includeSub = (c.domain || '').startsWith('.') ? 'TRUE' : 'FALSE';
     const secure = c.secure ? 'TRUE' : 'FALSE';
     const exp = c.expirationDate ? Math.floor(c.expirationDate) : 0;
-    lines.push([c.domain, includeSub, c.path || '/', secure, exp, c.name, c.value].join('\t'));
+    lines.push([
+      cleanNetscapeField(c.domain),
+      includeSub,
+      cleanNetscapeField(c.path || '/'),
+      secure,
+      exp,
+      cleanNetscapeField(c.name),
+      cleanNetscapeField(c.value)
+    ].join('\t'));
   }
   copyToClipboard(lines.join('\n'), `已复制全部 ${allCookies.length} 条下载器格式，粘贴保存为 cookies.txt 即可使用`);
 }
@@ -885,7 +948,12 @@ $('btn-import-run').onclick = async () => {
       let secure = Boolean(item.secure);
       if (sameSite === 'no_restriction' && !secure) secure = true;
       const domain = item.domain ? String(item.domain).trim() : '';
-      const path = item.path ? String(item.path).trim() : '/';
+      if (domain && !isDomainAllowedForHost(domain, currentHost)) {
+        skipped++;
+        continue;
+      }
+      const rawPath = item.path ? String(item.path).trim() : '/';
+      const path = rawPath.startsWith('/') ? rawPath : `/${rawPath}`;
 
       const payload = {
         url: buildTargetUrl({ secure, domain: domain || currentHost, path }),

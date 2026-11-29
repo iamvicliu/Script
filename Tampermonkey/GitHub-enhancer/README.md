@@ -57,15 +57,15 @@
 
 ## 安装与使用
 
-1. **安装脚本管理器**：先在浏览器安装 Tampermonkey（油猴）等用户脚本管理器。
+1. **安装并启用脚本管理器**：先在浏览器安装 Tampermonkey（油猴）；新版 Chrome / Edge 需在扩展管理页开启开发者模式并进详情勾选「**允许运行用户脚本（Allow User Scripts）**」。
 2. **一键安装**：[点击安装 GitHub 增强套件](https://raw.githubusercontent.com/iamvicliu/Script/main/Tampermonkey/GitHub-enhancer/GitHub-enhancer.user.js)。
-3. **自由开关与切换配色**：打开任意 GitHub 页面即可生效。点击浏览器右上角的油猴图标，就能按中文功能名单独开关各项功能或切换配色，修改后立刻生效，不用刷新页面（提示：油猴菜单里的开关仍按最初开发顺序排布，直接认准功能名称开关即可）。
+3. **自由开关与切换配色**：打开任意 GitHub 页面即可生效。点击浏览器右上角的油猴图标，就能按中文功能名单独开关各项功能或切换配色，修改后立刻生效，不用刷新页面。
 
 ---
 
 ## 说明与隐私
 
-- **实测情况**：四项核心功能均已在真实 GitHub 网页实测通过；如遇 GitHub 页面改版导致异常，欢迎反馈。
+- **实测情况**：四项核心功能均已在真实 GitHub 网页实测通过；如遇 GitHub 页面改版导致异常，欢迎在 [GitHub Issues](https://github.com/iamvicliu/Script/issues) 反馈。
 - **不联网、不收集隐私**：仅在浏览器本地调整页面显示与按键响应，不发送外部请求，不收集或上传任何账号信息、Cookie 或仓库数据。
 - **仅在 GitHub 运行**：脚本只作用于 `https://github.com/*`，不影响其他网站。
-- **开源许可**：个人维护的页面辅助工具，以 MIT 协议开源，与 GitHub 官方无关联。
+- **开源许可**：个人维护的页面辅助工具，基于 [MIT 协议](../../LICENSE) 开源，与 GitHub 官方无关联。

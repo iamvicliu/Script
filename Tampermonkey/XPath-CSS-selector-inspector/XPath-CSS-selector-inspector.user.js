@@ -1,8 +1,8 @@
 // ==UserScript==
 // @name         XPath & CSS 选择器定位助手
 // @namespace    https://github.com/iamvicliu/Script/tree/main/Tampermonkey/XPath-CSS-selector-inspector
-// @version      0.1.1
-// @description  按 Alt+X 或通过篡改猴菜单呼出：悬停高亮元素、点击锁定、同时提取 XPath 与 CSS 选择器，并支持实时测试表达式匹配数量
+// @version      0.1.2
+// @description  按 Option+X / Alt+X 或通过篡改猴菜单呼出：悬停高亮元素、点击锁定、同时提取 XPath 与 CSS 选择器，并支持实时测试表达式匹配数量
 // @author       维克牛
 // @license      MIT
 // @homepageURL  https://github.com/iamvicliu/Script/tree/main/Tampermonkey/XPath-CSS-selector-inspector
@@ -71,10 +71,18 @@
     return parts.join(' > ');
   }
 
+  function toXPathLiteral(str) {
+    const s = String(str);
+    if (!s.includes('"')) return `"${s}"`;
+    if (!s.includes("'")) return `'${s}'`;
+    const parts = s.split('"').map(p => `"${p}"`);
+    return `concat(${parts.join(', \'"\', ')})`;
+  }
+
   function getXPath(el) {
     if (!el || el.nodeType !== 1) return '';
     if (el.id) {
-      const candidate = `//*[@id="${el.id.replace(/"/g, '\\"')}"]`;
+      const candidate = `//*[@id=${toXPathLiteral(el.id)}]`;
       try {
         const res = document.evaluate(candidate, document, null, XPathResult.ORDERED_NODE_SNAPSHOT_TYPE, null);
         if (res.snapshotLength === 1) return candidate;
@@ -123,14 +131,20 @@
     });
   }
 
-  function copyText(text, btn) {
+  async function copyText(text, btn) {
     if (!text) return;
-    if (typeof GM_setClipboard === 'function') {
-      GM_setClipboard(text, 'text');
-    } else if (navigator.clipboard) {
-      navigator.clipboard.writeText(text).catch(() => {});
+    let copied = false;
+    if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+      try {
+        await navigator.clipboard.writeText(text);
+        copied = true;
+      } catch (_) {}
     }
-    if (btn) {
+    if (!copied && typeof GM_setClipboard === 'function') {
+      GM_setClipboard(text, 'text');
+      copied = true;
+    }
+    if (copied && btn) {
       const old = btn.textContent;
       btn.textContent = '已复制';
       setTimeout(() => { btn.textContent = old; }, 1000);
@@ -142,7 +156,7 @@
     const host = document.createElement('div');
     host.id = HOST_ID;
     host.style.cssText = 'position:fixed;bottom:16px;right:16px;z-index:2147483647;';
-    shadowRoot = host.attachShadow({ mode: 'open' });
+    shadowRoot = host.attachShadow({ mode: 'closed' });
 
     shadowRoot.innerHTML = `
       <style>
@@ -176,7 +190,7 @@
           <textarea id="css-in" spellcheck="false" placeholder="移动鼠标悬停任意元素..."></textarea>
         </div>
         <div class="tip">
-          <span>左键点击锁定元素 · Alt+X 开关</span>
+          <span>左键点击锁定元素 · Option+X / Alt+X 开关</span>
           <span id="tag-info"></span>
         </div>
       </div>
@@ -192,10 +206,20 @@
     const xpathCnt = shadowRoot.getElementById('xpath-cnt');
     const cssCnt = shadowRoot.getElementById('css-cnt');
 
-    shadowRoot.getElementById('copy-xpath').onclick = e => copyText(xpathIn.value.trim(), e.target);
-    shadowRoot.getElementById('copy-css').onclick = e => copyText(cssIn.value.trim(), e.target);
-    shadowRoot.getElementById('btn-close').onclick = () => stop();
-    shadowRoot.getElementById('btn-toggle-lock').onclick = () => {
+    shadowRoot.getElementById('copy-xpath').onclick = e => {
+      if (!e.isTrusted) return;
+      copyText(xpathIn.value.trim(), e.target);
+    };
+    shadowRoot.getElementById('copy-css').onclick = e => {
+      if (!e.isTrusted) return;
+      copyText(cssIn.value.trim(), e.target);
+    };
+    shadowRoot.getElementById('btn-close').onclick = e => {
+      if (!e.isTrusted) return;
+      stop();
+    };
+    shadowRoot.getElementById('btn-toggle-lock').onclick = e => {
+      if (!e.isTrusted) return;
       locked = !locked;
       updateStateBadge();
     };
@@ -260,7 +284,13 @@
     shadowRoot.getElementById('xpath-in').value = xp;
     shadowRoot.getElementById('css-in').value = cs;
     shadowRoot.getElementById('xpath-cnt').textContent = '匹配 1 个';
-    shadowRoot.getElementById('css-cnt').textContent = `匹配 ${document.querySelectorAll(cs).length} 个`;
+    let cssCountText = '匹配 0 个';
+    try {
+      cssCountText = `匹配 ${document.querySelectorAll(cs).length} 个`;
+    } catch (_) {
+      cssCountText = '匹配失败';
+    }
+    shadowRoot.getElementById('css-cnt').textContent = cssCountText;
     shadowRoot.getElementById('tag-info').textContent = `<${el.tagName.toLowerCase()}> ${Math.round(r.width)}×${Math.round(r.height)}`;
   }
 
@@ -273,7 +303,7 @@
   }
 
   function onClick(e) {
-    if (!active) return;
+    if (!active || !e.isTrusted) return;
     const path = e.composedPath ? e.composedPath() : [];
     const host = document.getElementById(HOST_ID);
     if (host && path.includes(host)) return;
@@ -313,6 +343,7 @@
   }
 
   document.addEventListener('keydown', e => {
+    if (!e.isTrusted || e.isComposing || e.keyCode === 229) return;
     if (e.altKey && !e.ctrlKey && !e.metaKey && e.code === 'KeyX') {
       e.preventDefault();
       toggle();
@@ -322,6 +353,6 @@
   }, true);
 
   if (typeof GM_registerMenuCommand === 'function') {
-    GM_registerMenuCommand('开启 / 关闭 XPath & CSS 定位器 (Alt+X)', toggle);
+    GM_registerMenuCommand('开启 / 关闭 XPath & CSS 定位器 (Option+X / Alt+X)', toggle);
   }
 })();

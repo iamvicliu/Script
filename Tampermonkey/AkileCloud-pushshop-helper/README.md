@@ -30,7 +30,7 @@
 
 ## 安装与使用
 
-1. **安装脚本管理器**：先在浏览器安装 Tampermonkey（油猴）等用户脚本管理器。
+1. **安装并启用脚本管理器**：先在浏览器安装 Tampermonkey（油猴）；新版 Chrome / Edge 需在扩展管理页开启开发者模式并进详情勾选「**允许运行用户脚本（Allow User Scripts）**」。
 2. **一键安装**：[点击安装 AkileCloud Push 市场助手](https://raw.githubusercontent.com/iamvicliu/Script/main/Tampermonkey/AkileCloud-pushshop-helper/AkileCloud-pushshop-helper.user.js)。
 3. **打开 Push 市场**：访问 `https://akile.ai/console/pushshop`（也兼容旧域名 `https://akile.io/console/pushshop`，或从控制台侧边栏切换进入），等待服务器列表加载后即可看到搜索框旁的刷新按钮与「生成表格视图」按钮；离开该页面后脚本自动休眠。
 
@@ -38,6 +38,6 @@
 
 ## 说明与隐私
 
-- **实测情况**：v1.1.0 已在 `https://akile.ai/console/pushshop` 真实页面实测通过；如遇后续改版导致字段匹配异常，欢迎反馈。
+- **实测情况**：已在 `https://akile.ai/console/pushshop` 真实页面实测通过；如遇后续改版导致字段匹配异常，欢迎反馈。
 - **纯本地计算、不联网**：脚本只在当前浏览器页面内读取已加载的卡片文字并计算，不发起额外网络请求，也不向任何外部服务器发送或保存数据。
-- **开源许可**：个人维护的页面辅助工具，以 MIT 协议开源，与 AkileCloud 官方无关联。
+- **开源许可**：个人维护的页面辅助工具，基于 [MIT 协议](../../LICENSE) 开源，与 AkileCloud 官方无关联。

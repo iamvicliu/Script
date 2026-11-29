@@ -4,10 +4,10 @@
 
 ## 安装入口
 
-- 国际用户可从 GreasyFork 或 GitHub 安装。
-- 国内用户如果打不开 GreasyFork / GitHub，可以从 Gitee 镜像安装：
-  `https://gitee.com/aprilfool/Script/raw/main/Tampermonkey/POE2-WeGameBD-enhancer/POE2-WeGameBD-enhancer.user.js`
-- 从 Gitee 安装的版本会优先使用 Gitee 地址检查更新，后续更新更适合国内网络环境。
+- 安装前提：先在浏览器安装 Tampermonkey（油猴）；Chrome / Edge 新版需进扩展详情页开启「允许运行用户脚本」。
+- GitHub 直装地址：
+  `https://raw.githubusercontent.com/iamvicliu/Script/main/Tampermonkey/POE2-WeGameBD-enhancer/POE2-WeGameBD-enhancer.user.js`
+- 也可直接从 GreasyFork 一键安装与自动检查更新。
 
 ## 功能
 
@@ -42,9 +42,9 @@ https://www.wegame.com.cn/helper/poe2/#/share/xxxx
 - 主动技能品质为空或 `-` 时显示为 `品质0%`；表格里的被动辅助石没有品质时显示为 `-`。
 - 如果公开页面数据没有提供某项技能需求，页面会隐藏该行或显示 `-`。
 
-## 免责声明
+## 免责声明与隐私
 
 - 本脚本是浏览器端页面增强工具，只用于把 WeGame POE2 BD 分享页公开可见的信息整理成更易阅读的文字面板。
-- 本脚本不会修改 WeGame 服务器数据、游戏角色数据、账号数据或游戏客户端文件，也不会向 WeGame 写入 BD 配置。
+- 仅读取 WeGame 公开 BD 分享数据及 `poe2db.tw` 公开名称词典，不读取、不上传任何个人账号或游戏登录凭证，也不会向 WeGame 写入 BD 配置。
 - 技能名称多语言显示来自 POE2DB 公开名称数据，仅用于本地显示转换；实际 BD 数据仍以 WeGame 页面显示内容为准。
-- 本脚本与 WeGame、腾讯、Grinding Gear Games、Path of Exile 2、POE2DB 均无官方关联。
+- 以 MIT 协议开源，与 WeGame、腾讯、Grinding Gear Games、Path of Exile 2、POE2DB 均无官方关联。
