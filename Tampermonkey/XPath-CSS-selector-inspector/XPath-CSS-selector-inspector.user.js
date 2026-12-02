@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         XPath & CSS 选择器定位助手
 // @namespace    https://github.com/iamvicliu/Script/tree/main/Tampermonkey/XPath-CSS-selector-inspector
-// @version      0.1.2
+// @version      0.1.3
 // @description  按 Option+X / Alt+X 或通过篡改猴菜单呼出：悬停高亮元素、点击锁定、同时提取 XPath 与 CSS 选择器，并支持实时测试表达式匹配数量
 // @author       维克牛
 // @license      MIT
@@ -12,6 +12,7 @@
 // @grant        GM_registerMenuCommand
 // @grant        GM_setClipboard
 // @run-at       document-idle
+// @noframes
 // ==/UserScript==
 
 (() => {
