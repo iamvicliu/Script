@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Discourse 论坛用户注册信息辅助
 // @namespace    https://github.com/iamvicliu/Script/tree/main/Tampermonkey/Discourse-user-info-helper
-// @version      1.4.1
+// @version      1.4.2
 // @updated      2026-11-29
 // @description  在 linux.do、idcflare.com 等 Discourse 论坛帖子页的用户名旁展示注册天数、发帖数、回帖数与信任级别：自动展示楼主信息，楼下回复按需点查，并附可拖拽悬浮条一键批量查看。
 // @author       维克牛
@@ -13,6 +13,7 @@
 // @match        https://idcflare.com/*
 // @grant        none
 // @run-at       document-idle
+// @noframes
 // ==/UserScript==
 
 (function () {

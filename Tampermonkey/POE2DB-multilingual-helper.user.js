@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         PoEDB / POE2DB 多语言信息助手
 // @namespace    http://tampermonkey.net/
-// @version      3.5.3
+// @version      3.5.4
 // @lastUpdated  2026-11-29 12:00:00 +08:00
 // @description  PoEDB/POE2DB 多语言名称、三语搜索与复制助手
 // @author       维克牛
@@ -20,6 +20,7 @@
 // @connect      cdn.poedb.tw
 // @license      MIT
 // @run-at       document-end
+// @noframes
 // ==/UserScript==
 
 (function () {

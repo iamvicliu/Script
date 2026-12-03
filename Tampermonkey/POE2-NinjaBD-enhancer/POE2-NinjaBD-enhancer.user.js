@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         POE2 NinjaBD增强
 // @namespace    local.codex.ninja.poe2
-// @version      1.1.11
+// @version      1.1.12
 // @updated      2026-11-29 12:00:00
 // @description  在 poe.ninja POE2 BD 页面底部展示可复制的技能表格，并支持技能名称语言切换
 // @author       维克牛
@@ -22,12 +22,13 @@
 // @connect      poe.ninja
 // @connect      poe2db.tw
 // @connect      cdn.poe2db.tw
+// @noframes
 // ==/UserScript==
 
 (function () {
   "use strict";
 
-  const SCRIPT_VERSION = "1.1.11";
+  const SCRIPT_VERSION = "1.1.12";
   const INSTANCE_KEY = "__POE2_NINJABD_ENHANCER_ACTIVE__";
   const PANEL_ID = "codex-poe2-ninja-skill-panel";
   const existingInstance = window[INSTANCE_KEY];

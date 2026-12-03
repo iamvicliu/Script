@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         GitHub 增强套件 (GitHub Enhancer)
 // @namespace    https://github.com/iamvicliu/Script/tree/main/Tampermonkey/GitHub-enhancer
-// @version      0.4.1
+// @version      0.4.2
 // @updated      2026-11-29
 // @description  增强 GitHub 视觉辨识与日常使用体验：功能1 强化 Private / Public / Internal 列表与详情页区分；功能2 Releases 平台筛选与长更新日志折叠（兼容高速下载脚本）；功能3 禁用 GitHub 易误触单键快捷键（s / w）；功能4 Markdown 图片点击原地看大图（灯箱缩放、拖拽与多图切换，不误伤外链与徽章）
 // @author       维克牛
@@ -16,6 +16,7 @@
 // @grant        GM_setValue
 // @grant        GM_registerMenuCommand
 // @grant        GM_unregisterMenuCommand
+// @noframes
 // ==/UserScript==
 
 (function () {

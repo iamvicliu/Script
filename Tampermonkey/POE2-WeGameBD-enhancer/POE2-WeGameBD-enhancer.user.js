@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         POE2 WeGameBD增强
 // @namespace    local.codex.wegame.poe2
-// @version      1.1.12
+// @version      1.1.13
 // @updated      2026-11-29 12:00:00
 // @description  在 WeGame 流放之路2 BD 分享页底部展示可复制的文字版技能信息
 // @author       维克牛
@@ -16,6 +16,7 @@
 // @grant        GM.xmlHttpRequest
 // @connect      poe2db.tw
 // @connect      cdn.poe2db.tw
+// @noframes
 // ==/UserScript==
 
 (function () {

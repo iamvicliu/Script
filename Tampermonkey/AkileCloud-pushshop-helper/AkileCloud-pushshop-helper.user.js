@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         AkileCloud Push 市场助手
 // @namespace    https://github.com/iamvicliu/Script
-// @version      1.1.1
+// @version      1.1.2
 // @description  在 AkileCloud Push 交易市场将服务器列表转为可排序的溢价计算表格，并将刷新按钮移至搜索框旁，两项功能均可单独开关。
 // @author       维克牛
 // @license      MIT
@@ -17,6 +17,7 @@
 // @grant        GM_unregisterMenuCommand
 // @grant        window.onurlchange
 // @run-at       document-idle
+// @noframes
 // ==/UserScript==
 
 (function () {

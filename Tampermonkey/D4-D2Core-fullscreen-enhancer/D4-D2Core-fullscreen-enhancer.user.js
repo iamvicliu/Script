@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         暗黑核-暗黑破坏神4 BD增强
 // @namespace    local.codex.d2core.d4
-// @version      1.2.3
+// @version      1.2.4
 // @updated      2026-11-29
 // @description  增强暗黑核BD页面：支持全屏模块和BD变体切换、Esc退出及巅峰面板与雕文
 // @author       维克牛
@@ -12,6 +12,7 @@
 // @match        https://www.d2core.com/d4/planner*
 // @run-at       document-idle
 // @grant        none
+// @noframes
 // ==/UserScript==
 
 (() => {
