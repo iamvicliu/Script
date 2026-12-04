@@ -1,8 +1,8 @@
 // ==UserScript==
 // @name         网页隐私打码助手 (IP / 邮箱 / 手机 / 选中打码)
 // @namespace    https://github.com/iamvicliu/Script/tree/main/Tampermonkey/Page-privacy-mask
-// @version      1.0.1
-// @updated      2026-11-29
+// @version      1.0.2
+// @updated      2026-12-04
 // @description  截图或录屏前自动给网页中的 IP（IPv4/IPv6）、邮箱、手机号打码，支持随时点击小眼睛查看或还原原文、手动选中任意文字打码、按站点开关与复制时仅脱敏敏感词。
 // @author       维克牛
 // @license      MIT
@@ -265,6 +265,8 @@
     const STRICT_IPV4_RE = new RegExp(`^${IPV4_PART}(?:\\.${IPV4_PART}){3}$`);
     const IPV4_CANDIDATE_RE = new RegExp(`(?<![0-9.])${IPV4_PART}(?:\\.${IPV4_PART}){3}(?![0-9]|\\.[0-9])`, 'g');
     const IPV6_CANDIDATE_RE = /(?<![0-9a-zA-Z_])[0-9a-fA-F:]{2,}(?:[0-9a-fA-F:.]*)(?:%[0-9a-zA-Z._-]+)?(?![0-9a-zA-Z_])/g;
+    const IPV6_TRUNCATED_BOTH_RE = /(?<![0-9a-zA-Z_])([0-9a-fA-F:]{2,})([ \t]?(?:\.{2,}|…+|·{2,}|\*{3,})[ \t]?)([0-9a-fA-F:]+(?:(?:\.[0-9]{1,3}){3})?(?:%[0-9a-zA-Z._-]+)?)(?![0-9a-zA-Z_])/g;
+    const IPV6_TRUNCATED_TAIL_RE = /(?<![0-9a-zA-Z_])([0-9a-fA-F:]{3,})(\.{3,}|…+)(?![0-9a-zA-Z_:.])/g;
     const EMAIL_RE = /(?<![A-Za-z0-9._%+-])[A-Za-z0-9._%+-]+@(?:[A-Za-z0-9-]+\.)+[A-Za-z]{2,24}(?![A-Za-z0-9_%+-]|\.[A-Za-z0-9])/g;
     const CN_PHONE_RE = /(?<!\d)(?:\+?86[\s-]?)?1[3-9]\d(?:[\s-]?\d{4}){2}(?!\d)/g;
     const INTL_PHONE_RE = /(?<!\d)\+[1-9]\d{0,2}[\s-]\d{2,4}(?:[\s-]\d{3,4}){1,3}(?!\d)/g;
@@ -342,6 +344,126 @@
         return totalExplicit >= 1 && totalExplicit <= 7;
     }
 
+    function parseTruncatedIPv6Side(str, side) {
+        if (!str || typeof str !== 'string') return null;
+        if (str.includes(':::')) return null;
+        if (side === 'left' && str.startsWith(':') && !str.startsWith('::')) return null;
+        if (side === 'right' && str.endsWith(':') && !str.endsWith('::')) return null;
+
+        const parts = str.split('::');
+        if (parts.length > 2) return null;
+        const hasDoubleColon = parts.length === 2;
+
+        let leftSeg = parts[0];
+        let rightSeg = hasDoubleColon ? parts[1] : '';
+
+        if (side === 'left') {
+            if (!hasDoubleColon) {
+                if (leftSeg.endsWith(':')) leftSeg = leftSeg.slice(0, -1);
+            } else if (rightSeg.endsWith(':')) {
+                rightSeg = rightSeg.slice(0, -1);
+            }
+        } else if (side === 'right') {
+            if (!hasDoubleColon) {
+                if (leftSeg.startsWith(':')) leftSeg = leftSeg.slice(1);
+            } else if (leftSeg.startsWith(':')) {
+                leftSeg = leftSeg.slice(1);
+            }
+        }
+
+        const segments = [];
+        if (leftSeg) segments.push(...leftSeg.split(':'));
+        if (hasDoubleColon && rightSeg) segments.push(...rightSeg.split(':'));
+
+        const groups = [];
+        let groupWeight = 0;
+        let hasIPv4 = false;
+
+        for (let i = 0; i < segments.length; i++) {
+            const seg = segments[i];
+            if (!seg) return null;
+            if (side === 'right' && i === segments.length - 1 && seg.includes('.')) {
+                if (!STRICT_IPV4_RE.test(seg)) return null;
+                hasIPv4 = true;
+                groupWeight += 2;
+            } else {
+                if (!/^[0-9a-fA-F]{1,4}$/.test(seg)) return null;
+                groups.push(seg);
+                groupWeight += 1;
+            }
+        }
+
+        return { groups, groupWeight, hasDoubleColon, hasIPv4 };
+    }
+
+    function isValidTruncatedIPv6Pair(leftRaw, sep, rightRaw) {
+        if (!leftRaw || !sep || !rightRaw) return false;
+        let rightBody = rightRaw;
+        const pctIdx = rightBody.indexOf('%');
+        if (pctIdx !== -1) {
+            const zone = rightBody.slice(pctIdx + 1);
+            rightBody = rightBody.slice(0, pctIdx);
+            if (!zone || !/^[0-9a-zA-Z._-]+$/.test(zone)) return false;
+            if (!/^fe80:/i.test(leftRaw)) return false;
+        }
+
+        const left = parseTruncatedIPv6Side(leftRaw, 'left');
+        const right = parseTruncatedIPv6Side(rightBody, 'right');
+        if (!left || !right) return false;
+
+        const doubleColonCount = (left.hasDoubleColon ? 1 : 0) + (right.hasDoubleColon ? 1 : 0);
+        if (doubleColonCount > 1) return false;
+
+        const totalColons = ((leftRaw + rightBody).match(/:/g) || []).length;
+        if (totalColons < 2) return false;
+
+        if (!(left.groups.length >= 1 || left.hasDoubleColon)) return false;
+        if (!(right.groups.length >= 1 || right.hasDoubleColon || right.hasIPv4)) return false;
+
+        const totalWeight = left.groupWeight + right.groupWeight;
+        if (totalWeight < 2 || totalWeight > 8) return false;
+
+        if (/[ \t]/.test(sep)) {
+            if (!(right.hasDoubleColon || right.hasIPv4 || right.groups.some((g) => g.length >= 3))) {
+                return false;
+            }
+        }
+
+        if (!/[0-9]/.test(leftRaw + rightBody)) return false;
+
+        const hasDoubleColon = doubleColonCount > 0;
+        const allGroups = [...left.groups, ...right.groups];
+        if (!hasDoubleColon && !right.hasIPv4 && allGroups.every((g) => /^\d{1,2}$/.test(g))) {
+            return false;
+        }
+        if (!hasDoubleColon && !right.hasIPv4 && !allGroups.some((g) => g.length >= 3)) {
+            return false;
+        }
+
+        return true;
+    }
+
+    function isValidTruncatedIPv6Tail(leftRaw) {
+        if (!leftRaw || ((leftRaw.match(/:/g) || []).length < 2)) return false;
+        const left = parseTruncatedIPv6Side(leftRaw, 'left');
+        if (!left) return false;
+
+        if (!((left.groups.length >= 2) || (left.hasDoubleColon && left.groups.length >= 1))) {
+            return false;
+        }
+        if (left.groupWeight > 7) return false;
+        if (!/[0-9]/.test(leftRaw)) return false;
+
+        if (!left.hasDoubleColon && left.groups.every((g) => /^\d{1,2}$/.test(g))) {
+            return false;
+        }
+        if (!left.groups.some((g) => g.length >= 3)) {
+            return false;
+        }
+
+        return true;
+    }
+
     function collectRegexMatches(text, regex, type, out) {
         const localRe = new RegExp(regex.source, regex.flags.includes('g') ? regex.flags : `${regex.flags}g`);
         let m;
@@ -381,12 +503,42 @@
         }
     }
 
+    function collectTruncatedIPv6Matches(text, out) {
+        const bothRe = new RegExp(IPV6_TRUNCATED_BOTH_RE.source, 'g');
+        let m;
+        while ((m = bothRe.exec(text)) !== null) {
+            if (isValidTruncatedIPv6Pair(m[1], m[2], m[3])) {
+                out.push({
+                    start: m.index,
+                    end: m.index + m[0].length,
+                    type: 'ipv6',
+                    match: m[0],
+                });
+            } else {
+                bothRe.lastIndex = m.index + m[1].length + m[2].length;
+            }
+        }
+
+        const tailRe = new RegExp(IPV6_TRUNCATED_TAIL_RE.source, 'g');
+        while ((m = tailRe.exec(text)) !== null) {
+            if (isValidTruncatedIPv6Tail(m[1])) {
+                out.push({
+                    start: m.index,
+                    end: m.index + m[0].length,
+                    type: 'ipv6',
+                    match: m[0],
+                });
+            }
+        }
+    }
+
     function findSensitiveMatches(text, cfg = config) {
         if (!text) return [];
         const raw = [];
         if (cfg.maskIP) {
             collectRegexMatches(text, IPV4_CANDIDATE_RE, 'ipv4', raw);
             collectIPv6Matches(text, raw);
+            collectTruncatedIPv6Matches(text, raw);
         }
         if (cfg.maskEmail) {
             collectRegexMatches(text, EMAIL_RE, 'email', raw);
