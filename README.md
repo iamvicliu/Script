@@ -33,7 +33,7 @@
 
 </details>
 
-表中的「最后更新」按对应文件在仓库中的最新修改日期统计，截至 `2026-12-06`。
+表中的「最后更新」按对应文件在仓库中的最新修改日期统计，截至 `2026-12-07`。
 
 ---
 
@@ -100,13 +100,14 @@
 
 ---
 
-## Raycast 脚本命令（macOS）
+## Raycast / Tinycast 脚本命令（macOS）
 
-适用于 macOS 版 **Raycast**（在 Raycast 设置 → `Extensions` → `Script Commands` 中添加本仓库的 `Raycast/` 目录后绑定全局快捷键使用）。
+适用于 macOS 版 **Raycast**（在 Raycast 设置 → `Extensions` → `Script Commands` 中添加本仓库的 `Raycast/` 目录）或开源启动器 **Tinycast**。
 
 | 脚本 | 风险 | 用途 | 最后更新 | 说明与脚本 |
 | --- | :---: | --- | :---: | --- |
-| Ask Gemini 总结当前页 | 🔴 | 自动点击 Chrome 右上角「Ask Gemini」、等待侧栏输入框就绪后填入中文结构化总结指令并发送，结束后完整还原原剪贴板（含图片、文件与密码隐私标记）；需 Chrome 已登录、Raycast 获辅助功能权限及 Xcode 命令行工具，单次运行约 `0.6–1.5 秒` | 2026-11-29 | [说明](Raycast/README.md) · [查看脚本](Raycast/ask-gemini-summarize.sh) |
+| AI 一键总结（Chrome / Outlook） | 🔴 | 自动识别当前最前窗口：在 Chrome 调用右上角「Ask Gemini」总结网页，在 Outlook 展开右侧「Copilot」总结并完整翻译邮件；结束后完整还原原剪贴板（含图片、文件与密码隐私标记），需辅助功能权限与 Xcode 命令行工具 | 2026-12-07 | [说明](Raycast/README.md) · [查看脚本](Raycast/smart-ai-summarize.sh) |
+| 默认浏览器快速切换（Finicky） | 🟢 | 通过原地修改 `~/.finicky.js` 中的 `defaultBrowser`，在 macOS 下零系统确认弹窗秒切 Chrome、Dia、Safari、Arc、Edge、Firefox，并支持查看当前状态 | 2026-12-07 | [说明](Raycast/README.md) · [查看脚本](Raycast/switch-browser.sh) |
 
 ---
 
