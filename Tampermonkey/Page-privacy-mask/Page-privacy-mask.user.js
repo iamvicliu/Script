@@ -1,9 +1,9 @@
 // ==UserScript==
 // @name         网页隐私打码助手 (IP / 邮箱 / 手机 / 选中打码)
 // @namespace    https://github.com/iamvicliu/Script/tree/main/Tampermonkey/Page-privacy-mask
-// @version      1.0.2
-// @updated      2026-12-04
-// @description  截图或录屏前自动给网页中的 IP（IPv4/IPv6）、邮箱、手机号打码，支持随时点击小眼睛查看或还原原文、手动选中任意文字打码、按站点开关与复制时仅脱敏敏感词。
+// @version      1.1.0
+// @updated      2026-12-06
+// @description  截图或录屏前自动给网页中的 IP（IPv4/IPv6）、邮箱、手机号打码，支持按当前网站记住手动选中打码词条（刷新持续生效）、随时点击小眼睛查看或还原原文、按站点暂停与复制局部脱敏。
 // @author       维克牛
 // @license      MIT
 // @homepageURL  https://github.com/iamvicliu/Script/tree/main/Tampermonkey/Page-privacy-mask
@@ -25,6 +25,9 @@
     // 1. 配置管理
     // ============================================================================
     const STORAGE_KEY = 'ppm_config_v1';
+    const MANUAL_KEYWORD_MIN_LEN = 2;
+    const MANUAL_KEYWORD_MAX_LEN = 200;
+    const MAX_KEYWORDS_PER_SITE = 200;
 
     const DEFAULT_CONFIG = {
         maskIP: true,
@@ -32,7 +35,38 @@
         maskPhone: false,
         maskOnCopy: false,
         pausedHosts: [],
+        siteKeywords: {},
     };
+
+    function sanitizeKeywordList(rawList) {
+        if (!Array.isArray(rawList)) return [];
+        const seen = new Set();
+        const cleaned = [];
+        for (const item of rawList) {
+            const kw = String(item == null ? '' : item).trim();
+            if (!kw || kw.includes('\n') || kw.includes('\r')) continue;
+            if (kw.length < MANUAL_KEYWORD_MIN_LEN || kw.length > MANUAL_KEYWORD_MAX_LEN) continue;
+            if (seen.has(kw)) continue;
+            seen.add(kw);
+            cleaned.push(kw);
+            if (cleaned.length >= MAX_KEYWORDS_PER_SITE) break;
+        }
+        return cleaned;
+    }
+
+    function sanitizeSiteKeywords(raw) {
+        if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return {};
+        const result = {};
+        for (const [rawHost, list] of Object.entries(raw)) {
+            const host = String(rawHost || '').trim().toLowerCase();
+            if (!host) continue;
+            const cleaned = sanitizeKeywordList(list);
+            if (cleaned.length > 0) {
+                result[host] = cleaned;
+            }
+        }
+        return result;
+    }
 
     function sanitizeConfig(raw) {
         const merged = { ...DEFAULT_CONFIG, ...(raw && typeof raw === 'object' ? raw : {}) };
@@ -44,6 +78,7 @@
             pausedHosts: Array.isArray(merged.pausedHosts)
                 ? Array.from(new Set(merged.pausedHosts.map((h) => String(h || '').trim().toLowerCase()).filter(Boolean)))
                 : [],
+            siteKeywords: sanitizeSiteKeywords(merged.siteKeywords),
         };
     }
 
@@ -81,6 +116,42 @@
         const host = getCurrentHost();
         if (!host) return false;
         return cfg.pausedHosts.includes(host);
+    }
+
+    function getSiteKeywords(host = getCurrentHost(), cfg = config) {
+        const key = String(host || '').trim().toLowerCase();
+        if (!key || !cfg.siteKeywords || !Array.isArray(cfg.siteKeywords[key])) return [];
+        return cfg.siteKeywords[key];
+    }
+
+    function setSiteKeywords(keywords, host = getCurrentHost()) {
+        const key = String(host || '').trim().toLowerCase();
+        if (!key) return [];
+        const nextSiteKeywords = { ...config.siteKeywords };
+        const cleaned = sanitizeKeywordList(keywords);
+        if (cleaned.length > 0) {
+            nextSiteKeywords[key] = cleaned;
+        } else {
+            delete nextSiteKeywords[key];
+        }
+        config = sanitizeConfig({ ...config, siteKeywords: nextSiteKeywords });
+        saveConfig(config);
+        return getSiteKeywords(key, config);
+    }
+
+    function addSiteKeyword(keyword, host = getCurrentHost()) {
+        const key = String(host || '').trim().toLowerCase();
+        if (!key) return 'no_host';
+        const rawStr = String(keyword == null ? '' : keyword);
+        if (rawStr.includes('\n') || rawStr.includes('\r')) return 'multiline';
+        const kw = rawStr.trim();
+        if (kw.length < MANUAL_KEYWORD_MIN_LEN) return 'too_short';
+        if (kw.length > MANUAL_KEYWORD_MAX_LEN) return 'too_long';
+        const existing = getSiteKeywords(key, config);
+        if (existing.includes(kw)) return 'exists';
+        if (existing.length >= MAX_KEYWORDS_PER_SITE) return 'limit_reached';
+        setSiteKeywords([...existing, kw], key);
+        return 'added';
     }
 
     // ============================================================================
@@ -133,8 +204,10 @@
             font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
         }
         #ppm-config-panel {
-            width: 340px;
+            width: 380px;
             max-width: calc(100vw - 32px);
+            max-height: 85vh;
+            overflow-y: auto;
             background: #ffffff;
             color: #0f172a;
             border: 1px solid #e2e8f0;
@@ -173,6 +246,107 @@
             border-radius: 6px;
             padding: 8px 10px;
             margin-bottom: 14px;
+            line-height: 1.5;
+        }
+        .ppm-section {
+            border-top: 1px solid #e2e8f0;
+            padding-top: 12px;
+            margin-bottom: 14px;
+        }
+        .ppm-section-head {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            margin-bottom: 8px;
+            font-size: 13px;
+            font-weight: 600;
+            color: #334155;
+        }
+        .ppm-link-btn {
+            border: none;
+            background: transparent;
+            color: #dc2626;
+            font-size: 12px;
+            cursor: pointer;
+            padding: 2px 4px;
+        }
+        .ppm-link-btn:hover {
+            text-decoration: underline;
+        }
+        .ppm-kw-add-row {
+            display: flex;
+            gap: 6px;
+            margin-bottom: 8px;
+        }
+        .ppm-kw-input {
+            flex: 1;
+            min-width: 0;
+            padding: 6px 10px;
+            border: 1px solid #cbd5e1;
+            border-radius: 6px;
+            font-size: 13px;
+            background: #ffffff;
+            color: #0f172a;
+            box-sizing: border-box;
+        }
+        .ppm-kw-add-btn {
+            padding: 6px 12px;
+            border-radius: 6px;
+            border: 1px solid #cbd5e1;
+            background: #f1f5f9;
+            color: #1e293b;
+            font-size: 13px;
+            font-weight: 500;
+            cursor: pointer;
+            white-space: nowrap;
+        }
+        .ppm-kw-add-btn:hover {
+            background: #e2e8f0;
+        }
+        .ppm-kw-list {
+            max-height: 160px;
+            overflow-y: auto;
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+        }
+        .ppm-kw-item {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 8px;
+            padding: 6px 8px;
+            background: #f8fafc;
+            border: 1px solid #e2e8f0;
+            border-radius: 6px;
+            font-size: 12px;
+        }
+        .ppm-kw-text {
+            flex: 1;
+            min-width: 0;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+            color: #1e293b;
+        }
+        .ppm-kw-del {
+            border: none;
+            background: transparent;
+            color: #64748b;
+            font-size: 12px;
+            cursor: pointer;
+            padding: 2px 6px;
+            border-radius: 4px;
+            white-space: nowrap;
+        }
+        .ppm-kw-del:hover {
+            background: #fee2e2;
+            color: #dc2626;
+        }
+        .ppm-kw-empty {
+            font-size: 12px;
+            color: #64748b;
+            padding: 6px 2px;
             line-height: 1.5;
         }
         .ppm-actions {
@@ -234,6 +408,45 @@
                 background: #0f172a;
                 border-color: #334155;
                 color: #cbd5e1;
+            }
+            .ppm-section {
+                border-top-color: #334155;
+            }
+            .ppm-section-head {
+                color: #e2e8f0;
+            }
+            .ppm-kw-input {
+                background: #0f172a;
+                border-color: #475569;
+                color: #f1f5f9;
+            }
+            .ppm-kw-add-btn {
+                background: #334155;
+                border-color: #475569;
+                color: #e2e8f0;
+            }
+            .ppm-kw-add-btn:hover {
+                background: #475569;
+            }
+            .ppm-kw-item {
+                background: #0f172a;
+                border-color: #334155;
+            }
+            .ppm-kw-text {
+                color: #e2e8f0;
+            }
+            .ppm-kw-del {
+                color: #94a3b8;
+            }
+            .ppm-kw-del:hover {
+                background: rgba(220, 38, 38, 0.2);
+                color: #fca5a5;
+            }
+            .ppm-kw-empty {
+                color: #94a3b8;
+            }
+            .ppm-link-btn {
+                color: #f87171;
             }
             .ppm-btn-secondary {
                 background: #334155;
@@ -532,7 +745,27 @@
         }
     }
 
-    function findSensitiveMatches(text, cfg = config) {
+    function collectCustomKeywordMatches(text, keywords, out) {
+        if (!text || !Array.isArray(keywords) || !keywords.length) return;
+        const sorted = [...keywords].sort((a, b) => b.length - a.length);
+        for (const kw of sorted) {
+            if (!kw) continue;
+            let pos = 0;
+            while (pos < text.length) {
+                const idx = text.indexOf(kw, pos);
+                if (idx === -1) break;
+                out.push({
+                    start: idx,
+                    end: idx + kw.length,
+                    type: 'custom',
+                    match: kw,
+                });
+                pos = idx + kw.length;
+            }
+        }
+    }
+
+    function findSensitiveMatches(text, cfg = config, host = getCurrentHost()) {
         if (!text) return [];
         const raw = [];
         if (cfg.maskIP) {
@@ -547,6 +780,7 @@
             collectRegexMatches(text, CN_PHONE_RE, 'phone', raw);
             collectRegexMatches(text, INTL_PHONE_RE, 'phone', raw);
         }
+        collectCustomKeywordMatches(text, getSiteKeywords(host, cfg), raw);
         if (!raw.length) return [];
 
         raw.sort((a, b) => (a.start !== b.start ? a.start - b.start : b.end - a.end));
@@ -561,8 +795,8 @@
         return selected;
     }
 
-    function maskPlainText(text, cfg = config) {
-        const matches = findSensitiveMatches(text, cfg);
+    function maskPlainText(text, cfg = config, host = getCurrentHost()) {
+        const matches = findSensitiveMatches(text, cfg, host);
         if (!matches.length) return text;
         let out = '';
         let cursor = 0;
@@ -878,6 +1112,30 @@
             if (typeof selection.removeAllRanges === 'function') {
                 selection.removeAllRanges();
             }
+            const host = getCurrentHost();
+            const cleanWord = selectedText.trim();
+            if (selectedText.includes('\n') || selectedText.includes('\r') || cleanWord.length > MANUAL_KEYWORD_MAX_LEN) {
+                showToast('已临时打码（跨行或过长内容仅本次生效）');
+            } else if (cleanWord.length < MANUAL_KEYWORD_MIN_LEN) {
+                showToast('已临时打码（少于 2 字不写入记忆，避免误伤整页）');
+            } else if (!host) {
+                showToast('已打码当前选中文字');
+            } else {
+                const addRes = addSiteKeyword(cleanWord, host);
+                if (addRes === 'added' || addRes === 'exists') {
+                    // 同步打码本页其余相同词条并刷新菜单条数
+                    isApplyingMask = false;
+                    maskRoot(document.body, true);
+                    registerMenuCommands();
+                    showToast(
+                        addRes === 'added'
+                            ? '已打码并记住，刷新本站仍会自动打码'
+                            : '已打码（该词已在当前网站记忆中）'
+                    );
+                } else {
+                    showToast('已临时打码（当前网站记忆条数已达上限）');
+                }
+            }
             return true;
         } catch {
             showToast('当前选区跨越了复杂元素，请缩小选中范围再试');
@@ -908,8 +1166,10 @@
         }
         if (!document.body) return;
 
-        const host = getCurrentHost() || '当前页面';
+        const host = getCurrentHost();
+        const hostLabel = host || '当前页面';
         const paused = isHostPaused();
+        let draftKeywords = host ? [...getSiteKeywords(host)] : [];
 
         const backdrop = document.createElement('div');
         backdrop.id = 'ppm-config-backdrop';
@@ -934,13 +1194,98 @@
                 </label>
             </div>
             <div class="ppm-site-note"></div>
+            <div class="ppm-section" id="ppm-kw-section">
+                <div class="ppm-section-head">
+                    <span id="ppm-kw-title">本站记住的手动打码词</span>
+                    <button type="button" class="ppm-link-btn" id="ppm-kw-clear" hidden>清空</button>
+                </div>
+                <div class="ppm-kw-add-row">
+                    <input type="text" class="ppm-kw-input" id="ppm-kw-input" placeholder="输入想在本站长期打码的词（2-200 字）">
+                    <button type="button" class="ppm-kw-add-btn" id="ppm-kw-add">添加</button>
+                </div>
+                <div class="ppm-kw-list" id="ppm-kw-list"></div>
+            </div>
             <div class="ppm-actions">
                 <button type="button" class="ppm-btn-secondary" id="ppm-cancel-config">取消</button>
                 <button type="button" class="ppm-btn-primary" id="ppm-save-config">保存并立即应用</button>
             </div>
         `;
         panel.querySelector('.ppm-site-note').textContent =
-            `当前站点（${host}）：${paused ? '已暂停自动打码（可在油猴菜单恢复）' : '自动打码生效中'}`;
+            `当前网站（${hostLabel}）：${paused ? '已暂停自动打码（可在油猴菜单恢复）' : '自动打码生效中'}`;
+
+        const kwSection = panel.querySelector('#ppm-kw-section');
+        const kwTitle = panel.querySelector('#ppm-kw-title');
+        const kwClearBtn = panel.querySelector('#ppm-kw-clear');
+        const kwInput = panel.querySelector('#ppm-kw-input');
+        const kwAddBtn = panel.querySelector('#ppm-kw-add');
+        const kwListEl = panel.querySelector('#ppm-kw-list');
+
+        function renderKeywords() {
+            if (!host) {
+                kwSection.style.display = 'none';
+                return;
+            }
+            kwTitle.textContent = `本站记住的手动打码词（${draftKeywords.length} 条）`;
+            kwClearBtn.hidden = draftKeywords.length === 0;
+            kwListEl.textContent = '';
+            if (draftKeywords.length === 0) {
+                const empty = document.createElement('div');
+                empty.className = 'ppm-kw-empty';
+                empty.textContent = '暂无记住词条。选中网页文字打码，或在此直接添加后刷新页面都会生效。';
+                kwListEl.appendChild(empty);
+                return;
+            }
+            draftKeywords.forEach((kw, idx) => {
+                const row = document.createElement('div');
+                row.className = 'ppm-kw-item';
+                const textEl = document.createElement('span');
+                textEl.className = 'ppm-kw-text';
+                textEl.textContent = kw;
+                textEl.title = kw;
+                const delBtn = document.createElement('button');
+                delBtn.type = 'button';
+                delBtn.className = 'ppm-kw-del';
+                delBtn.textContent = '删除';
+                delBtn.addEventListener('click', (e) => {
+                    if (!e.isTrusted) return;
+                    draftKeywords.splice(idx, 1);
+                    renderKeywords();
+                });
+                row.appendChild(textEl);
+                row.appendChild(delBtn);
+                kwListEl.appendChild(row);
+            });
+        }
+
+        function handleAddKeyword() {
+            const rawVal = kwInput.value || '';
+            if (rawVal.includes('\n') || rawVal.includes('\r')) {
+                showToast('不支持添加跨行文字');
+                return;
+            }
+            const kw = rawVal.trim();
+            if (kw.length < MANUAL_KEYWORD_MIN_LEN) {
+                showToast('至少输入 2 个字符');
+                return;
+            }
+            if (kw.length > MANUAL_KEYWORD_MAX_LEN) {
+                showToast('最多支持 200 个字符');
+                return;
+            }
+            if (draftKeywords.includes(kw)) {
+                showToast('该词条已经在列表中');
+                return;
+            }
+            if (draftKeywords.length >= MAX_KEYWORDS_PER_SITE) {
+                showToast('当前网站最多记住 200 条词条');
+                return;
+            }
+            draftKeywords.push(kw);
+            kwInput.value = '';
+            renderKeywords();
+        }
+
+        renderKeywords();
 
         backdrop.appendChild(panel);
         document.body.appendChild(backdrop);
@@ -966,6 +1311,23 @@
             backdrop.removeEventListener('click', onBackdropClick);
         };
 
+        kwAddBtn.addEventListener('click', (e) => {
+            if (!e.isTrusted) return;
+            handleAddKeyword();
+        });
+        kwInput.addEventListener('keydown', (e) => {
+            if (!e.isTrusted) return;
+            if (e.key === 'Enter') {
+                e.preventDefault();
+                handleAddKeyword();
+            }
+        });
+        kwClearBtn.addEventListener('click', (e) => {
+            if (!e.isTrusted) return;
+            draftKeywords = [];
+            renderKeywords();
+        });
+
         panel.querySelector('#ppm-cancel-config').addEventListener('click', (e) => {
             if (!e.isTrusted) return;
             closeConfigPanel();
@@ -979,12 +1341,29 @@
                 maskPhone: panel.querySelector('[name="maskPhone"]').checked,
                 maskOnCopy: panel.querySelector('[name="maskOnCopy"]').checked,
             });
-            saveConfig(config);
+            if (host) {
+                setSiteKeywords(draftKeywords, host);
+            } else {
+                saveConfig(config);
+            }
             closeConfigPanel();
-            rescanAllAutoMasks();
+            // 全部先还原再按新规则重扫，确保被删掉的记忆词条立刻恢复原文
+            unwrapMasks('all');
+            if (!isHostPaused()) {
+                maskRoot(document.body, false);
+            }
             registerMenuCommands();
             showToast('打码设置已保存并应用');
         });
+    }
+
+    function getShortcutLabel() {
+        const plat = (
+            (typeof navigator !== 'undefined' && navigator.userAgentData && navigator.userAgentData.platform)
+            || (typeof navigator !== 'undefined' && navigator.platform)
+            || ''
+        ).toLowerCase();
+        return plat.includes('mac') ? '⌥⇧M' : 'Alt+Shift+M';
     }
 
     let menuIds = [];
@@ -1004,31 +1383,31 @@
 
         const host = getCurrentHost();
         const paused = isHostPaused();
+        const shortcut = getShortcutLabel();
+        const kwCount = host ? getSiteKeywords(host).length : 0;
+
         const items = [
-            { label: '⚙️ 打开打码设置', handler: showConfigPanel },
+            { label: `✂️ 打码选中文字（${shortcut}）`, handler: maskSelectedText },
             {
-                label: '🙈 立即扫描并打码当前页',
+                label: '👀 临时还原当前页',
+                handler: () => {
+                    const count = unwrapMasks('all');
+                    showToast(count > 0 ? `已临时还原 ${count} 处打码（刷新后恢复自动打码）` : '当前页没有已打码内容');
+                },
+            },
+            {
+                label: '🔄 重新扫描当前页',
                 handler: () => {
                     unwrapMasks('auto');
                     const count = maskRoot(document.body, true);
-                    showToast(count > 0 ? '已完成当前页敏感信息打码' : '当前页未发现需打码的敏感信息');
-                },
-            },
-            { label: '✂️ 手动打码选中文字 (Option+Shift+M / Alt+Shift+M)', handler: maskSelectedText },
-            {
-                label: '👀 还原当前页全部打码',
-                handler: () => {
-                    const count = unwrapMasks('all');
-                    showToast(count > 0 ? `已还原 ${count} 处打码` : '当前页没有已打码内容');
+                    showToast(count > 0 ? '已完成当前页敏感信息打码' : '当前页未发现需打码内容');
                 },
             },
         ];
 
         if (host) {
             items.push({
-                label: paused
-                    ? `⏸️ 当前网站已暂停：${host}（点击恢复）`
-                    : `✅ 当前网站已启用：${host}（点击暂停）`,
+                label: paused ? '▶️ 恢复本站打码' : '⏸️ 暂停本站打码',
                 handler: () => {
                     const nextHosts = new Set(config.pausedHosts);
                     if (nextHosts.has(host)) {
@@ -1048,6 +1427,11 @@
                 },
             });
         }
+
+        items.push({
+            label: kwCount > 0 ? `⚙️ 设置与记忆管理（本站 ${kwCount} 条）` : '⚙️ 设置与记忆管理',
+            handler: showConfigPanel,
+        });
 
         for (const item of items) {
             const id = GM_registerMenuCommand(item.label, item.handler);
