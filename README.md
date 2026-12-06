@@ -33,7 +33,7 @@
 
 </details>
 
-表中的「最后更新」按对应文件在仓库中的最新修改日期统计，截至 `2026-11-29`。
+表中的「最后更新」按对应文件在仓库中的最新修改日期统计，截至 `2026-12-06`。
 
 ---
 
@@ -51,6 +51,7 @@
 | GitHub 增强套件 | 🟢 | Markdown 图片点击原地看大图、Releases 按系统筛选安装包并折叠长日志、公开/私有仓库一眼区分、屏蔽易误触单键 `s` / `w`，四项均可单独开关 | 2026-11-29 | [说明](Tampermonkey/GitHub-enhancer/README.md) · [安装](https://raw.githubusercontent.com/iamvicliu/Script/main/Tampermonkey/GitHub-enhancer/GitHub-enhancer.user.js) |
 | Discourse 论坛用户信息辅助 | 🟡 | 在 linux.do、idcflare.com 等论坛帖子页展示注册天数、发帖数、回帖数与信任级别（自动查楼主、楼下按需点查，触发限流自动停手保护） | 2026-11-29 | [说明](Tampermonkey/Discourse-user-info-helper/README.md) · [安装](https://raw.githubusercontent.com/iamvicliu/Script/main/Tampermonkey/Discourse-user-info-helper/Discourse-user-info-helper.user.js) |
 | 网页隐私打码助手 | 🟢 | 截图/录屏前**默认自动打码 IP**，设置可按需开启邮箱与手机号；按 `Option+Shift+M`（Win: `Alt+Shift+M`）可手动打码选中文字，支持点小眼睛看原文、按网站暂停与复制脱敏 | 2026-11-29 | [说明](Tampermonkey/Page-privacy-mask/README.md) · [安装](https://raw.githubusercontent.com/iamvicliu/Script/main/Tampermonkey/Page-privacy-mask/Page-privacy-mask.user.js) |
+| 网页纯文本转链接 | 🟢 | 自动把网页中的纯文本网址（`http/https/www`/常见裸域名）变成可点击链接，默认不碰邮箱且自动避开隐私打码区；支持三种外观风格、按需开启邮箱/磁力链接与按网站暂停 | 2026-12-06 | [说明](Tampermonkey/Text-to-link/README.md) · [安装](https://raw.githubusercontent.com/iamvicliu/Script/main/Tampermonkey/Text-to-link/Text-to-link.user.js) |
 | AkileCloud Push 市场助手 | 🟢 | 在 AkileCloud Push 交易市场页把服务器卡片转为可排序的溢价与预算测算表格，并将刷新按钮移至搜索框旁，两项功能均可单独开关 | 2026-11-29 | [说明](Tampermonkey/AkileCloud-pushshop-helper/README.md) · [安装](https://raw.githubusercontent.com/iamvicliu/Script/main/Tampermonkey/AkileCloud-pushshop-helper/AkileCloud-pushshop-helper.user.js) |
 | WorkBuddy 国际版登录增强 | 🟢 | 纯页面显示调整：恢复 WorkBuddy 国际版登录页原本隐藏的 Google、GitHub 与 X 第三方登录按钮（不读密码、不代点登录） | 2026-10-18 | [说明](Tampermonkey/WorkBuddy-restore-third-party-login/README.md) · [安装](https://raw.githubusercontent.com/iamvicliu/Script/main/Tampermonkey/WorkBuddy-restore-third-party-login/WorkBuddy-restore-third-party-login.user.js) |
 
