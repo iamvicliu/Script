@@ -2,7 +2,7 @@
 
 这里整理了平时自用的 Chrome/Edge 浏览器扩展、Mac 端 Raycast 与 Tinycast 脚本、Linux 服务器运维脚本以及 Tampermonkey 油猴脚本，均基于 MIT 协议开源，与文中提及的网站、公司或游戏没有官方关联。
 
-**快速导航**：[Chrome/Edge 浏览器扩展](#chromeedge-浏览器扩展) · [Mac 端 Raycast 与 Tinycast 脚本](#mac-端-raycast-与-tinycast-脚本) · [Linux 服务器运维](#linux-服务器运维) · [Tampermonkey 油猴脚本](#tampermonkey-油猴脚本) · [游戏辅助（POE2 / D4 / 7881）](#流放之路-2-辅助)
+**快速导航**：[Chrome/Edge 浏览器扩展](#chromeedge-浏览器扩展) · [Mac 端 Raycast 与 Tinycast 脚本](#mac-端-raycast-与-tinycast-脚本) · [Linux 服务器运维](#linux-服务器运维) · [Tampermonkey 油猴脚本](#tampermonkey-油猴脚本)
 
 ## 使用前提醒与风险分级
 
@@ -43,7 +43,7 @@
 
 | 扩展 | 风险 | 用途 | 最后更新 | 说明与目录 |
 | --- | :---: | --- | :---: | --- |
-| 扩展管理器（筛选与分组） | 🟡 | 一键按开启中/已关闭/本地开发筛选与搜索扩展，支持置顶收藏与场景切换；**无任何第三方服务器联网**，场景分组仅随 Chrome 自身登录同步，支持导出/导入备份与批量确认 | 2026-11-29 | [说明](Chrome-extensions/extension-manager-mv3/README.md) · [打开目录](Chrome-extensions/extension-manager-mv3/) |
+| 扩展管理器（筛选与分组） | 🟡 | 一键按开启中/已关闭/本地开发筛选与搜索扩展，支持置顶收藏与场景切换；**无任何第三方服务器联网**，场景分组仅随浏览器自身登录同步，支持导出/导入备份与批量确认 | 2026-11-29 | [说明](Chrome-extensions/extension-manager-mv3/README.md) · [打开目录](Chrome-extensions/extension-manager-mv3/) |
 | Cookie 管理器（极简离线版） | 🟡 | **纯本地完全不联网**：查看、搜索、编辑、新增、清空与备份恢复当前网站 Cookie（支持受保护的登录凭证）；默认遮蔽收起态预览防旁人偷窥，禁止跨站导入，批量导出带确认 | 2026-11-29 | [说明](Chrome-extensions/cookie-manager-mv3/README.md) · [打开目录](Chrome-extensions/cookie-manager-mv3/) |
 
 ---
