@@ -1,9 +1,9 @@
 // ==UserScript==
-// @name         GitHub 增强套件 (GitHub Enhancer)
+// @name         GitHub 增强套件
 // @namespace    https://github.com/iamvicliu/Script/tree/main/Tampermonkey/GitHub-enhancer
-// @version      0.4.2
-// @updated      2026-11-29
-// @description  增强 GitHub 视觉辨识与日常使用体验：功能1 强化 Private / Public / Internal 列表与详情页区分；功能2 Releases 平台筛选与长更新日志折叠（兼容高速下载脚本）；功能3 禁用 GitHub 易误触单键快捷键（s / w）；功能4 Markdown 图片点击原地看大图（灯箱缩放、拖拽与多图切换，不误伤外链与徽章）
+// @version      0.5.0
+// @updated      2026-12-06
+// @description  增强 GitHub 视觉辨识与日常使用体验：功能1 强化 Private / Public / Internal 列表与详情页区分；功能2 Releases 平台筛选与长更新日志折叠（兼容高速下载脚本）；功能3 禁用 GitHub 易误触单键快捷键（s / w）；功能4 Markdown 图片点击原地看大图；功能5 仓库活跃度时间分级高亮（一眼看出项目近期是否在更新）
 // @author       维克牛
 // @license      MIT
 // @homepageURL  https://github.com/iamvicliu/Script/tree/main/Tampermonkey/GitHub-enhancer
@@ -58,6 +58,10 @@
     },
     // 功能4：Markdown 图片点击原地看大图（Lightbox 灯箱）
     imageLightbox: {
+      enabled: true,
+    },
+    // 功能5：仓库活跃度时间分级高亮（纯本地解析 relative-time，不调 API）
+    repoFreshness: {
       enabled: true,
     },
   };
@@ -2604,6 +2608,176 @@
   };
 
   // ============================================================================
+  // 6.5 功能5：仓库活跃度时间分级高亮（纯本地解析 relative-time，零 API 请求）
+  // ============================================================================
+  const FRESHNESS_CSS = `
+    html.ghe-freshness-enabled relative-time[data-ghe-freshness] {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 1px 6px;
+      border-radius: 999px;
+      font-weight: 500;
+      line-height: 1.45;
+      vertical-align: baseline;
+      transition: background-color 0.15s ease, color 0.15s ease;
+    }
+    html.ghe-freshness-enabled relative-time[data-ghe-freshness]::before {
+      content: "";
+      display: inline-block;
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      flex-shrink: 0;
+    }
+    /* 30 天内：活跃（翠绿） */
+    html.ghe-freshness-enabled relative-time[data-ghe-freshness="fresh"] {
+      color: #116329 !important;
+      background: rgba(31, 136, 61, 0.12);
+    }
+    html.ghe-freshness-enabled relative-time[data-ghe-freshness="fresh"]::before {
+      background: #1f883d;
+    }
+    /* 31-180 天：正常（柔和蓝） */
+    html.ghe-freshness-enabled relative-time[data-ghe-freshness="normal"] {
+      color: #0969da !important;
+      background: rgba(9, 105, 218, 0.10);
+    }
+    html.ghe-freshness-enabled relative-time[data-ghe-freshness="normal"]::before {
+      background: #0969da;
+    }
+    /* 181-365 天：缓慢（琥珀黄） */
+    html.ghe-freshness-enabled relative-time[data-ghe-freshness="aging"] {
+      color: #9a6700 !important;
+      background: rgba(212, 167, 44, 0.16);
+    }
+    html.ghe-freshness-enabled relative-time[data-ghe-freshness="aging"]::before {
+      background: #bf8700;
+    }
+    /* 超过 365 天：沉寂（警示红） */
+    html.ghe-freshness-enabled relative-time[data-ghe-freshness="stale"] {
+      color: #cf222e !important;
+      background: rgba(207, 34, 46, 0.11);
+    }
+    html.ghe-freshness-enabled relative-time[data-ghe-freshness="stale"]::before {
+      background: #cf222e;
+    }
+
+    @media (prefers-color-scheme: dark) {
+      html.ghe-freshness-enabled relative-time[data-ghe-freshness="fresh"] {
+        color: #56d364 !important;
+        background: rgba(46, 160, 67, 0.18);
+      }
+      html.ghe-freshness-enabled relative-time[data-ghe-freshness="fresh"]::before {
+        background: #3fb950;
+      }
+      html.ghe-freshness-enabled relative-time[data-ghe-freshness="normal"] {
+        color: #58a6ff !important;
+        background: rgba(56, 139, 253, 0.16);
+      }
+      html.ghe-freshness-enabled relative-time[data-ghe-freshness="normal"]::before {
+        background: #58a6ff;
+      }
+      html.ghe-freshness-enabled relative-time[data-ghe-freshness="aging"] {
+        color: #e3b341 !important;
+        background: rgba(210, 153, 34, 0.18);
+      }
+      html.ghe-freshness-enabled relative-time[data-ghe-freshness="aging"]::before {
+        background: #d29922;
+      }
+      html.ghe-freshness-enabled relative-time[data-ghe-freshness="stale"] {
+        color: #ff7b72 !important;
+        background: rgba(248, 81, 73, 0.18);
+      }
+      html.ghe-freshness-enabled relative-time[data-ghe-freshness="stale"]::before {
+        background: #f85149;
+      }
+    }
+    [data-color-mode="dark"] relative-time[data-ghe-freshness="fresh"] {
+      color: #56d364 !important;
+      background: rgba(46, 160, 67, 0.18);
+    }
+    [data-color-mode="dark"] relative-time[data-ghe-freshness="normal"] {
+      color: #58a6ff !important;
+      background: rgba(56, 139, 253, 0.16);
+    }
+    [data-color-mode="dark"] relative-time[data-ghe-freshness="aging"] {
+      color: #e3b341 !important;
+      background: rgba(210, 153, 34, 0.18);
+    }
+    [data-color-mode="dark"] relative-time[data-ghe-freshness="stale"] {
+      color: #ff7b72 !important;
+      background: rgba(248, 81, 73, 0.18);
+    }
+  `;
+
+  const repoFreshnessFeature = {
+    id: 'repoFreshness',
+
+    classifyAgeDays(ageDays) {
+      if (!Number.isFinite(ageDays) || ageDays < -1) return null;
+      if (ageDays <= 30) return 'fresh';
+      if (ageDays <= 180) return 'normal';
+      if (ageDays <= 365) return 'aging';
+      return 'stale';
+    },
+
+    applyRootFlags() {
+      const root = document.documentElement;
+      if (!root) return;
+      root.classList.toggle('ghe-freshness-enabled', Boolean(config.repoFreshness && config.repoFreshness.enabled));
+    },
+
+    getMenus() {
+      const on = Boolean(config.repoFreshness && config.repoFreshness.enabled);
+      return [
+        {
+          label: `${on ? '✅' : '⬜'} 仓库活跃度时间高亮（绿/蓝/黄/红）`,
+          onClick: () => {
+            if (!config.repoFreshness) config.repoFreshness = { enabled: true };
+            config.repoFreshness.enabled = !on;
+          },
+        },
+      ];
+    },
+
+    init() {
+      injectCSS(FRESHNESS_CSS);
+      this.applyRootFlags();
+    },
+
+    scan(root) {
+      if (!config.repoFreshness || !config.repoFreshness.enabled) return;
+      if (!root) return;
+      const nodes = [];
+      if (root.nodeType === 1 && root.tagName && root.tagName.toLowerCase() === 'relative-time') {
+        nodes.push(root);
+      }
+      if (typeof root.querySelectorAll === 'function') {
+        const found = root.querySelectorAll('relative-time[datetime]');
+        for (let i = 0; i < found.length; i++) nodes.push(found[i]);
+      }
+      if (nodes.length === 0) return;
+
+      const now = Date.now();
+      for (let i = 0; i < nodes.length; i++) {
+        const el = nodes[i];
+        const dt = el.getAttribute('datetime');
+        if (!dt) continue;
+        if (el.getAttribute('data-ghe-freshness-dt') === dt && el.hasAttribute('data-ghe-freshness')) {
+          continue;
+        }
+        const ts = Date.parse(dt);
+        if (!Number.isFinite(ts)) continue;
+        const level = this.classifyAgeDays((now - ts) / 86400000);
+        if (!level) continue;
+        el.setAttribute('data-ghe-freshness', level);
+        el.setAttribute('data-ghe-freshness-dt', dt);
+      }
+    },
+  };
+
+  // ============================================================================
   // 7. 功能注册表与 SPA / 动态 DOM 调度器
   // ============================================================================
   const FEATURES = [
@@ -2611,6 +2785,7 @@
     releaseFilterFeature,
     shortcutGuardFeature,
     imageLightboxFeature,
+    repoFreshnessFeature,
   ];
 
   // 合并高频 DOM 变更，按帧批量增量扫描

@@ -1,7 +1,7 @@
 // ==UserScript==
-// @name         违禁词检查助手（纯本地无限次）
+// @name         违禁词检查助手
 // @namespace    https://github.com/iamvicliu/Script/tree/main/Tampermonkey/Banned-words-checker
-// @version      0.3.2
+// @version      0.3.3
 // @description  按 Option+Shift+W (Alt+Shift+W) 或通过篡改猴菜单呼出：纯本地离线检测广告法极限词、功效夸大词、平台引流词，支持一键下载缓存开源扩展词库、按上游提交时间检查更新与输入框无损扫描，永久离线不限次
 // @author       维克牛
 // @license      MIT

@@ -1,7 +1,7 @@
 // ==UserScript==
-// @name         网页纯文本转链接 (清爽安全版)
+// @name         网页纯文本转链接
 // @namespace    https://github.com/iamvicliu/Script/tree/main/Tampermonkey/Text-to-link
-// @version      1.0.0
+// @version      1.0.1
 // @updated      2026-12-06
 // @description  自动把网页中不可点击的纯文本网址（http/https/www/常见裸域名）变成可点击链接；默认不碰邮箱且自动避开隐私打码区域，支持按需开启邮箱/磁力链接、三种外观风格与按站点暂停。
 // @author       维克牛

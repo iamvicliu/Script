@@ -1,7 +1,7 @@
 // ==UserScript==
-// @name         网页隐私打码助手 (IP / 邮箱 / 手机 / 选中打码)
+// @name         网页隐私打码助手
 // @namespace    https://github.com/iamvicliu/Script/tree/main/Tampermonkey/Page-privacy-mask
-// @version      1.1.0
+// @version      1.1.1
 // @updated      2026-12-06
 // @description  截图或录屏前自动给网页中的 IP（IPv4/IPv6）、邮箱、手机号打码，支持按当前网站记住手动选中打码词条（刷新持续生效）、随时点击小眼睛查看或还原原文、按站点暂停与复制局部脱敏。
 // @author       维克牛

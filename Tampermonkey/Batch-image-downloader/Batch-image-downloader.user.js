@@ -1,7 +1,7 @@
 // ==UserScript==
-// @name         网页图片批量下载器（Fatkun 轻量替代）
+// @name         网页图片批量下载器
 // @namespace    https://github.com/iamvicliu/Script/tree/main/Tampermonkey/Batch-image-downloader
-// @version      0.1.4
+// @version      0.1.5
 // @description  按 Option+Shift+I (Alt+Shift+I) 或通过篡改猴菜单呼出：提取当前网页全部图片与背景图，按尺寸/格式筛选并一键批量下载
 // @author       维克牛
 // @license      MIT
