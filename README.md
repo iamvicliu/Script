@@ -1,8 +1,8 @@
 # 个人常用工具脚本
 
-这里整理了平时自用的浏览器脚本、Chrome 扩展、macOS Raycast 命令与服务器初始化脚本，均基于 MIT 协议开源，与文中提及的网站、公司或游戏没有官方关联。
+这里整理了平时自用的 Chrome/Edge 浏览器扩展、Mac 端 Raycast 与 Tinycast 脚本、Linux 服务器运维脚本以及 Tampermonkey 油猴脚本，均基于 MIT 协议开源，与文中提及的网站、公司或游戏没有官方关联。
 
-**快速导航**：[网页辅助脚本](#tampermonkey-油猴脚本) · [游戏工具](#流放之路-2-辅助) · [7881 填单助手](#7881-填单辅助) · [Chrome 本地扩展](#chrome-扩展无需商店即装即用) · [macOS Raycast 命令](#raycast-脚本命令macos) · [Linux 服务器初始化](#服务器运维linux)
+**快速导航**：[Chrome/Edge 浏览器扩展](#chromeedge-浏览器扩展) · [Mac 端 Raycast 与 Tinycast 脚本](#mac-端-raycast-与-tinycast-脚本) · [Linux 服务器运维](#linux-服务器运维) · [Tampermonkey 油猴脚本](#tampermonkey-油猴脚本) · [游戏辅助（POE2 / D4 / 7881）](#流放之路-2-辅助)
 
 ## 使用前提醒与风险分级
 
@@ -10,11 +10,20 @@
 - **风险与联网分级**：
   - 🟢 **低风险（纯本地运行）**：只在当前网页调整显示或排版，不联网、不读登录凭证、不改动电脑或账号状态。
   - 🟡 **中风险（会联网查公开数据或访问本地敏感信息）**：如查询论坛公开资料、拉取用户手工勾选的公开词库、读取当前网站登录 Cookie，或跨电脑同步扩展分组设置。
-  - 🔴 **高风险（涉及订单下单、系统剪贴板或服务器根权限配置）**：如 7881 填单（默认关闭自动下单与自动支付，需按需在菜单开启）、Raycast 读取界面与剪贴板、Linux 服务器全系统初始化，用前务必核对当前设置与影响范围。
-- **隐私承诺**：所有工具均不向任何第三方统计服务器上传你的账号密码、浏览记录或Cookie；部分带「按需联网」的工具只会在你主动点击对应按钮时，向对应网站或开源词库拉取公开数据。
+  - 🔴 **高风险（涉及订单下单、系统剪贴板或服务器根权限配置）**：如 7881 填单（默认关闭自动下单与自动支付，需按需在菜单开启）、Raycast / Tinycast 读取界面与剪贴板、Linux 服务器全系统初始化，用前务必核对当前设置与影响范围。
+- **隐私承诺**：所有工具均不向任何第三方统计服务器上传你的账号密码、浏览记录或 Cookie；部分带「按需联网」的工具只会在你主动点击对应按钮时，向对应网站或开源词库拉取公开数据。
 
 <details>
-<summary>📖 新手安装指南 1：如何安装网页脚本（Tampermonkey / 油猴）</summary>
+<summary>📖 新手安装指南 1：如何安装 Chrome/Edge 本地扩展（无需商店）</summary>
+
+1. **整包下载仓库**：GitHub 无法单独下载子文件夹，请点击本页右上角绿色按钮 **`Code` → `Download ZIP`**，下载后完整解压到一个**不会被误删的固定文件夹**。
+2. **载入浏览器**：在地址栏打开 `chrome://extensions/`（Edge 为 `edge://extensions/`）→ 打开右上角 **开发者模式** → 点击 **加载已解压的扩展程序** → 选中下面目录中对应的文件夹即可。
+3. **重要提醒**：**不要删除或移动解压后的文件夹**（否则扩展会立即失效）；这类本地加载扩展不会自动更新，后续如需新版请重新下载覆盖后在扩展页点刷新按钮。
+
+</details>
+
+<details>
+<summary>📖 新手安装指南 2：如何安装网页脚本（Tampermonkey / 油猴）</summary>
 
 1. **安装脚本管理器**：在 Chrome、Edge 等浏览器安装 **Tampermonkey（油猴）** 扩展。
 2. **开启关键权限（新版 Chrome / Edge 必看）**：
@@ -24,22 +33,45 @@
 
 </details>
 
-<details>
-<summary>📖 新手安装指南 2：如何安装 Chrome 本地扩展（无需商店）</summary>
-
-1. **整包下载仓库**：GitHub 无法单独下载子文件夹，请点击本页右上角绿色按钮 **`Code` → `Download ZIP`**，下载后完整解压到一个**不会被误删的固定文件夹**。
-2. **载入浏览器**：在 Chrome 地址栏打开 `chrome://extensions/` → 打开右上角 **开发者模式** → 点击 **加载已解压的扩展程序** → 选中下面目录中对应的文件夹即可。
-3. **重要提醒**：**不要删除或移动解压后的文件夹**（否则扩展会立即失效）；这类本地加载扩展不会自动更新，后续如需新版请重新下载覆盖后在扩展页点刷新按钮。
-
-</details>
-
 表中的「最后更新」按对应文件在仓库中的最新修改日期统计，截至 `2026-12-07`。
+
+---
+
+## Chrome/Edge 浏览器扩展
+
+无需上架商店、**没有后台常驻进程**，可按页首「新手安装指南 1」解压仓库后在 `chrome://extensions/`（Edge 为 `edge://extensions/`）加载即装即用。
+
+| 扩展 | 风险 | 用途 | 最后更新 | 说明与目录 |
+| --- | :---: | --- | :---: | --- |
+| 扩展管理器（筛选与分组） | 🟡 | 一键按开启中/已关闭/本地开发筛选与搜索扩展，支持置顶收藏与场景切换；**无任何第三方服务器联网**，场景分组仅随 Chrome 自身登录同步，支持导出/导入备份与批量确认 | 2026-11-29 | [说明](Chrome-extensions/extension-manager-mv3/README.md) · [打开目录](Chrome-extensions/extension-manager-mv3/) |
+| Cookie 管理器（极简离线版） | 🟡 | **纯本地完全不联网**：查看、搜索、编辑、新增、清空与备份恢复当前网站 Cookie（支持受保护的登录凭证）；默认遮蔽收起态预览防旁人偷窥，禁止跨站导入，批量导出带确认 | 2026-11-29 | [说明](Chrome-extensions/cookie-manager-mv3/README.md) · [打开目录](Chrome-extensions/cookie-manager-mv3/) |
+
+---
+
+## Mac 端 Raycast 与 Tinycast 脚本
+
+适用于 macOS 版 **Raycast**（在 Raycast 设置 → `Extensions` → `Script Commands` 中添加本仓库的 `Raycast/` 目录）或开源启动器 **Tinycast**。
+
+| 脚本 | 风险 | 用途 | 最后更新 | 说明与脚本 |
+| --- | :---: | --- | :---: | --- |
+| AI 一键总结（Chrome / Outlook） | 🔴 | 自动识别当前最前窗口：在 Chrome 调用右上角「Ask Gemini」总结网页，在 Outlook 展开右侧「Copilot」总结并完整翻译邮件；结束后完整还原原剪贴板（含图片、文件与密码隐私标记），需辅助功能权限与 Xcode 命令行工具 | 2026-12-07 | [说明](Raycast/README.md) · [查看脚本](Raycast/smart-ai-summarize.sh) |
+| 默认浏览器快速切换（Finicky） | 🟢 | 通过原地修改 `~/.finicky.js` 中的 `defaultBrowser`，在 macOS 下零系统确认弹窗秒切 Chrome、Dia、Safari、Arc、Edge、Firefox，并支持查看当前状态 | 2026-12-07 | [说明](Raycast/README.md) · [查看脚本](Raycast/switch-browser.sh) |
+
+---
+
+## Linux 服务器运维
+
+仅面向全新的 **Debian / Ubuntu** 服务器。执行前请务必先看清脚本将要改动的内容与回退步骤。
+
+| 文件 | 风险 | 用途 | 最后更新 | 说明与脚本 |
+| --- | :---: | --- | :---: | --- |
+| VPS 初始化脚本 | 🔴 | 交互式引导完成 Debian / Ubuntu 系统更新、常用运维工具与 Python3 安装、开启 TCP BBR 加速、通过官方校验源安装 Docker（支持跳过）、规范设置上海时区与命令行历史时间；全部配置采用独立文件与幂等写法并附一键回退命令 | 2026-11-29 | [说明](Linux/README.md) · [查看脚本](Linux/VPS_Setup.sh) |
 
 ---
 
 ## Tampermonkey 油猴脚本
 
-安装前请先装好 **Tampermonkey（油猴）** 并按上方指引开启权限。如同时列出 macOS 与 Windows 快捷键，请按自己电脑系统使用。
+安装前请先装好 **Tampermonkey（油猴）** 并按页首「新手安装指南 2」开启权限。如同时列出 macOS 与 Windows 快捷键，请按自己电脑系统使用。
 
 ### 网页与开发辅助
 
@@ -71,7 +103,7 @@
 | --- | :---: | --- | :---: | --- |
 | 暗黑核 D2Core BD 增强 | 🟢 | 为暗黑核 BD 页面增加全屏浏览、模块切换、BD 变体切换与巅峰盘保留 | 2026-11-29 | [说明](Tampermonkey/D4-D2Core-fullscreen-enhancer/README.md) · [安装](https://raw.githubusercontent.com/iamvicliu/Script/main/Tampermonkey/D4-D2Core-fullscreen-enhancer/D4-D2Core-fullscreen-enhancer.user.js) |
 
-### 7881 填单辅助
+### 7881 游戏交易填单辅助
 
 | 工具 | 风险 | 用途 | 最后更新 | 安装与说明 |
 | --- | :---: | --- | :---: | --- |
@@ -86,38 +118,6 @@
 | Pico 论坛标题整理 | 整理早期 Pico 论坛帖子、版块和个人主页标题 | 2026-11-29 | [查看源码](Tampermonkey/Pico.js) |
 
 </details>
-
----
-
-## Chrome 扩展（无需商店，即装即用）
-
-这类扩展**没有后台常驻进程**，可按页首「新手安装指南 2」解压仓库后在 `chrome://extensions/` 加载使用。
-
-| 扩展 | 风险 | 用途 | 最后更新 | 说明与目录 |
-| --- | :---: | --- | :---: | --- |
-| 扩展管理器（筛选与分组） | 🟡 | 一键按开启中/已关闭/本地开发筛选与搜索扩展，支持置顶收藏与场景切换；**无任何第三方服务器联网**，场景分组仅随 Chrome 自身登录同步，支持导出/导入备份与批量确认 | 2026-11-29 | [说明](Chrome-extensions/extension-manager-mv3/README.md) · [打开目录](Chrome-extensions/extension-manager-mv3/) |
-| Cookie 管理器（极简离线版） | 🟡 | **纯本地完全不联网**：查看、搜索、编辑、新增、清空与备份恢复当前网站 Cookie（支持受保护的登录凭证）；默认遮蔽收起态预览防旁人偷窥，禁止跨站导入，批量导出带确认 | 2026-11-29 | [说明](Chrome-extensions/cookie-manager-mv3/README.md) · [打开目录](Chrome-extensions/cookie-manager-mv3/) |
-
----
-
-## Raycast / Tinycast 脚本命令（macOS）
-
-适用于 macOS 版 **Raycast**（在 Raycast 设置 → `Extensions` → `Script Commands` 中添加本仓库的 `Raycast/` 目录）或开源启动器 **Tinycast**。
-
-| 脚本 | 风险 | 用途 | 最后更新 | 说明与脚本 |
-| --- | :---: | --- | :---: | --- |
-| AI 一键总结（Chrome / Outlook） | 🔴 | 自动识别当前最前窗口：在 Chrome 调用右上角「Ask Gemini」总结网页，在 Outlook 展开右侧「Copilot」总结并完整翻译邮件；结束后完整还原原剪贴板（含图片、文件与密码隐私标记），需辅助功能权限与 Xcode 命令行工具 | 2026-12-07 | [说明](Raycast/README.md) · [查看脚本](Raycast/smart-ai-summarize.sh) |
-| 默认浏览器快速切换（Finicky） | 🟢 | 通过原地修改 `~/.finicky.js` 中的 `defaultBrowser`，在 macOS 下零系统确认弹窗秒切 Chrome、Dia、Safari、Arc、Edge、Firefox，并支持查看当前状态 | 2026-12-07 | [说明](Raycast/README.md) · [查看脚本](Raycast/switch-browser.sh) |
-
----
-
-## 服务器运维（Linux）
-
-仅面向全新的 **Debian / Ubuntu** 服务器。执行前请务必先看清脚本将要改动的内容与回退步骤。
-
-| 文件 | 风险 | 用途 | 最后更新 | 说明与脚本 |
-| --- | :---: | --- | :---: | --- |
-| VPS 初始化脚本 | 🔴 | 交互式引导完成 Debian / Ubuntu 系统更新、常用运维工具与 Python3 安装、开启 TCP BBR 加速、通过官方校验源安装 Docker（支持跳过）、规范设置上海时区与命令行历史时间；全部配置采用独立文件与幂等写法并附一键回退命令 | 2026-11-29 | [说明](Linux/README.md) · [查看脚本](Linux/VPS_Setup.sh) |
 
 ---
 
