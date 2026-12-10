@@ -6,17 +6,17 @@
 
 | 脚本 | 用途 | 依赖工具 |
 | --- | --- | --- |
-| [AI 一键总结（Chrome / Outlook）](smart-ai-summarize.sh) | 自动识别当前最前窗口：在 Chrome 中点击右上角「Ask Gemini」并发送中文结构化总结指令；在 Microsoft Outlook 中展开右侧「Copilot」边栏并发送中文总结与完整翻译指令 | Google Chrome / Microsoft Outlook、Xcode 命令行工具、辅助功能权限 |
+| [AI 一键总结（Chrome / Gmail / Outlook）](smart-ai-summarize.sh) | 自动识别当前最前窗口：在 Chrome 普通网页点击右上角「Ask Gemini」总结网页；在 Gmail 网页展开内置「问问 Gemini」侧边栏总结并翻译邮件；在 Microsoft Outlook 展开右侧「Copilot」总结并翻译邮件 | Google Chrome / Gmail / Microsoft Outlook、Xcode 命令行工具、辅助功能权限 |
 | [默认浏览器快速切换](switch-browser.sh) | 通过修改 `~/.finicky.js` 中的默认浏览器配置，在 macOS 下实现零系统确认弹窗秒切默认浏览器（支持 Chrome、Dia、Safari、Arc、Edge、Firefox 或查看当前状态） | [Finicky](https://github.com/johnste/finicky) |
 | [批量打开分组网址](open-urls.sh) | 按分组一键通过当前系统默认浏览器批量打开一批常用网页；代码与私人网址配置分离，网址保存在本机 `~/.config/open-urls/groups.json` | 无额外依赖 |
 
 ---
 
-## 一、AI 一键总结（Chrome / Outlook）
+## 一、AI 一键总结（Chrome / Gmail / Outlook）
 
 ### 使用前提（缺一不可）
 
-1. **仅支持 macOS**，需安装 Raycast 或 Tinycast，以及 Google Chrome（开启右上角 Ask Gemini）和/或 Microsoft Outlook（开启右侧 Copilot）。
+1. **仅支持 macOS**，需安装 Raycast 或 Tinycast，以及 Google Chrome（开启右上角 Ask Gemini 或登录已开通 Gemini 的 Gmail）和/或 Microsoft Outlook（开启右侧 Copilot）。
 2. **命令行编译环境**：首次运行会自动编译内置的原生界面辅助程序（按代码内容哈希缓存到 `~/.cache/`），电脑需已安装 Xcode 命令行工具：
    ```bash
    xcode-select --install
@@ -25,7 +25,7 @@
 
 ### 自定义提示词
 
-- 打开 [`smart-ai-summarize.sh`](smart-ai-summarize.sh)，直接修改顶部的 `CHROME_PROMPT` 与 `OUTLOOK_PROMPT` 两行即可立即生效，**无需重新编译**。
+- 打开 [`smart-ai-summarize.sh`](smart-ai-summarize.sh)，直接修改顶部的 `CHROME_PROMPT`、`GMAIL_PROMPT` 与 `OUTLOOK_PROMPT` 三行即可立即生效，**无需重新编译**。
 - 如使用 Chrome Beta / Canary 等变体，可在运行前设置环境变量 `CHROME_BUNDLE_ID`。
 
 ### 安全与耗时说明

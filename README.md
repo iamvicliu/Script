@@ -54,7 +54,7 @@
 
 | 脚本 | 风险 | 用途 | 最后更新 | 说明与脚本 |
 | --- | :---: | --- | :---: | --- |
-| AI 一键总结（Chrome / Outlook） | 🔴 | 自动识别当前最前窗口：在 Chrome 调用右上角「Ask Gemini」总结网页，在 Outlook 展开右侧「Copilot」总结并完整翻译邮件；结束后完整还原原剪贴板（含图片、文件与密码隐私标记），需辅助功能权限与 Xcode 命令行工具 | 2026-12-07 | [说明](Raycast/README.md) · [查看脚本](Raycast/smart-ai-summarize.sh) |
+| AI 一键总结（Chrome / Gmail / Outlook） | 🔴 | 自动识别当前最前窗口：在 Chrome 普通网页调用「Ask Gemini」总结网页，在 Gmail 网页调用内置「问问 Gemini」侧边栏总结并翻译邮件，在 Outlook 展开右侧「Copilot」总结并完整翻译邮件；结束后完整还原原剪贴板（含图片、文件与密码隐私标记），需辅助功能权限与 Xcode 命令行工具 | 2026-12-11 | [说明](Raycast/README.md) · [查看脚本](Raycast/smart-ai-summarize.sh) |
 | 默认浏览器快速切换（Finicky） | 🟢 | 通过原地修改 `~/.finicky.js` 中的 `defaultBrowser`，在 macOS 下零系统确认弹窗秒切 Chrome、Dia、Safari、Arc、Edge、Firefox，并支持查看当前状态 | 2026-12-07 | [说明](Raycast/README.md) · [查看脚本](Raycast/switch-browser.sh) |
 | 批量打开分组网址 | 🟢 | 按分组一键通过系统默认浏览器打开一批常用网页；脚本与个人网址分离（网址存本机 `~/.config/open-urls/groups.json`），支持 `list` 查看分组与 `edit` 快速编辑 | 2026-12-11 | [说明](Raycast/README.md) · [查看脚本](Raycast/open-urls.sh) |
 

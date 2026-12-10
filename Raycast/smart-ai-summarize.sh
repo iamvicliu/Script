@@ -8,12 +8,13 @@
 # Optional parameters:
 # @raycast.icon ⚡
 # @raycast.packageName AI 助手
-# @raycast.description 自动识别当前窗口：在 Chrome 调用 Ask Gemini 总结网页，在 Outlook 调用 Copilot 总结并翻译邮件
+# @raycast.description 自动识别当前窗口：在 Chrome 网页调用 Ask Gemini 总结网页，在 Gmail 网页调用内置 Gemini 总结并翻译邮件，在 Outlook 调用 Copilot 总结并翻译邮件
 
 set -euo pipefail
 
-# 如需修改默认提示词，直接改下面两行即可（无需重新编译，立即生效）
+# 如需修改默认提示词，直接改下面三行即可（无需重新编译，立即生效）
 CHROME_PROMPT='请用简体中文总结当前页面：先用1-2句话给出核心结论，再用3-5条列出关键要点，最后补充值得注意的细节或行动建议。'
+GMAIL_PROMPT='请先用简体中文总结当前这封邮件：先用1-2句话给出核心结论，再用3-5条列出关键要点与需要我处理的事项；如果原邮件是外文，请在下方附上完整简体中文翻译（保留原有分段与关键信息，不要遗漏）。'
 OUTLOOK_PROMPT='请先用简体中文总结当前这封邮件：先用1-2句话给出核心结论，再用3-5条列出关键要点与需要我处理的事项；然后在下方附上这封邮件的完整简体中文翻译（保留原有分段与关键信息，不要遗漏）。'
 
 CHROME_SWIFT_CODE="$(cat <<'CHROME_SWIFT'
@@ -28,6 +29,7 @@ guard args.count >= 2 else {
 }
 let promptText = args[1]
 let bundleId = args.count >= 3 && !args[2].isEmpty ? args[2] : "com.google.Chrome"
+let gmailPromptText = args.count >= 4 && !args[3].isEmpty ? args[3] : promptText
 
 // 1. 校验辅助功能权限
 if !AXIsProcessTrusted() {
@@ -157,14 +159,14 @@ func isEditableFocusedElement() -> Bool {
     return false
 }
 
-// 3. 动态解析当前输入法中字符 'v' 对应的键码（非 QWERTY 布局也准确，失败回退 9）
-func keyCodeForV() -> CGKeyCode {
+// 3. 动态解析当前输入法中指定字符对应的键码（非 QWERTY 布局也准确）
+func keyCodeForChar(_ targetLower: UniChar, fallback: CGKeyCode) -> CGKeyCode {
     guard let inputSource = TISCopyCurrentKeyboardLayoutInputSource()?.takeRetainedValue(),
           let rawLayout = TISGetInputSourceProperty(inputSource, kTISPropertyUnicodeKeyLayoutData) else {
-        return 9
+        return fallback
     }
     let layoutData = unsafeBitCast(rawLayout, to: CFData.self)
-    guard let bytePtr = CFDataGetBytePtr(layoutData) else { return 9 }
+    guard let bytePtr = CFDataGetBytePtr(layoutData) else { return fallback }
     let layoutPtr = UnsafeRawPointer(bytePtr).assumingMemoryBound(to: UCKeyboardLayout.self)
 
     for code in 0..<128 {
@@ -183,11 +185,128 @@ func keyCodeForV() -> CGKeyCode {
             &length,
             &chars
         )
-        if status == noErr && length == 1 && (chars[0] == 118 || chars[0] == 86) {
+        if status == noErr && length == 1 && chars[0] == targetLower {
             return CGKeyCode(code)
         }
     }
-    return 9
+    return fallback
+}
+
+func clickPoint(_ pt: CGPoint) {
+    let origLoc = CGEvent(source: nil)?.location
+    let src = CGEventSource(stateID: .hidSystemState)
+    if let move = CGEvent(mouseEventSource: src, mouseType: .mouseMoved, mouseCursorPosition: pt, mouseButton: .left),
+       let down = CGEvent(mouseEventSource: src, mouseType: .leftMouseDown, mouseCursorPosition: pt, mouseButton: .left),
+       let up = CGEvent(mouseEventSource: src, mouseType: .leftMouseUp, mouseCursorPosition: pt, mouseButton: .left) {
+        down.setIntegerValueField(.mouseEventClickState, value: 1)
+        up.setIntegerValueField(.mouseEventClickState, value: 1)
+        move.post(tap: .cghidEventTap)
+        usleep(40_000)
+        down.post(tap: .cghidEventTap)
+        usleep(40_000)
+        up.post(tap: .cghidEventTap)
+        if let orig = origLoc {
+            usleep(30_000)
+            if let restoreMove = CGEvent(mouseEventSource: src, mouseType: .mouseMoved, mouseCursorPosition: orig, mouseButton: .left) {
+                restoreMove.post(tap: .cghidEventTap)
+            }
+        }
+    }
+}
+
+func findGmailWebArea(_ win: AXUIElement) -> AXUIElement? {
+    var result: AXUIElement?
+    func walk(_ el: AXUIElement, _ depth: Int) {
+        if depth > 15 || result != nil { return }
+        let role = (attr(el, kAXRoleAttribute) as? String) ?? ""
+        if role == "AXWebArea" {
+            let rawUrl = attr(el, "AXURL")
+            let urlStr: String = {
+                if let u = rawUrl as? URL { return u.absoluteString }
+                if let s = rawUrl as? String { return s }
+                return ""
+            }()
+            if urlStr.localizedCaseInsensitiveContains("mail.google.com") {
+                result = el
+                return
+            }
+            return
+        }
+        if let kids = attr(el, kAXChildrenAttribute) as? [AXUIElement] {
+            for k in kids {
+                walk(k, depth + 1)
+                if result != nil { return }
+            }
+        }
+    }
+    walk(win, 0)
+    return result
+}
+
+func findGmailGeminiInput(_ webArea: AXUIElement, winOrigin: CGPoint, winSize: CGSize) -> AXUIElement? {
+    var found: AXUIElement?
+    func walk(_ el: AXUIElement, _ depth: Int) {
+        if depth > 30 || found != nil { return }
+        let role = (attr(el, kAXRoleAttribute) as? String) ?? ""
+        if role == "AXTable" || role == "AXOutline" { return }
+        if role == "AXTextArea" {
+            let t = (attr(el, kAXTitleAttribute) as? String) ?? ""
+            let d = (attr(el, kAXDescriptionAttribute) as? String) ?? ""
+            let ph = (attr(el, "AXPlaceholderValue") as? String) ?? ""
+            if "\(t) \(d) \(ph)".localizedCaseInsensitiveContains("gemini") {
+                if let pos = pointAttr(el, kAXPositionAttribute),
+                   let sz = sizeAttr(el, kAXSizeAttribute),
+                   winSize.width > 0 {
+                    let rx = pos.x - winOrigin.x
+                    let ry = pos.y - winOrigin.y
+                    if rx >= winSize.width * 0.45 && ry >= 150 && sz.width >= 50 && sz.height >= 15 {
+                        found = el
+                        return
+                    }
+                }
+            }
+        }
+        if let kids = attr(el, kAXChildrenAttribute) as? [AXUIElement] {
+            for k in kids {
+                walk(k, depth + 1)
+                if found != nil { return }
+            }
+        }
+    }
+    walk(webArea, 0)
+    return found
+}
+
+func findGmailGeminiButton(_ webArea: AXUIElement, winOrigin: CGPoint, winSize: CGSize) -> AXUIElement? {
+    var found: AXUIElement?
+    func walk(_ el: AXUIElement, _ depth: Int) {
+        if depth > 28 || found != nil { return }
+        let role = (attr(el, kAXRoleAttribute) as? String) ?? ""
+        if role == "AXTable" || role == "AXOutline" { return }
+        if role == "AXButton" {
+            let t = (attr(el, kAXTitleAttribute) as? String) ?? ""
+            let d = (attr(el, kAXDescriptionAttribute) as? String) ?? ""
+            if "\(t) \(d)".localizedCaseInsensitiveContains("gemini") {
+                if let pos = pointAttr(el, kAXPositionAttribute),
+                   winSize.width > 0 {
+                    let rx = pos.x - winOrigin.x
+                    let ry = pos.y - winOrigin.y
+                    if rx >= winSize.width * 0.45 && ry >= 55 && ry <= 260 {
+                        found = el
+                        return
+                    }
+                }
+            }
+        }
+        if let kids = attr(el, kAXChildrenAttribute) as? [AXUIElement] {
+            for k in kids {
+                walk(k, depth + 1)
+                if found != nil { return }
+            }
+        }
+    }
+    walk(webArea, 0)
+    return found
 }
 
 func sendKey(_ keyCode: CGKeyCode, flags: CGEventFlags = []) {
@@ -246,6 +365,110 @@ func restorePasteboard(_ pb: NSPasteboard, items: [SavedPasteboardItem]) {
 guard let win = getFrontWindow() else {
     fputs("未找到打开的 Chrome 窗口\n", stderr)
     exit(1)
+}
+
+// 若当前激活标签页为 Gmail，优先使用 Gmail 网页内置「问问 Gemini」侧边栏
+if let gmailWeb = findGmailWebArea(win) {
+    let winOrigin = pointAttr(win, kAXPositionAttribute) ?? .zero
+    let winSize = sizeAttr(win, kAXSizeAttribute) ?? .zero
+
+    var inputEl = findGmailGeminiInput(gmailWeb, winOrigin: winOrigin, winSize: winSize)
+    if inputEl == nil {
+        // 等待刚从启动器切回 Chrome 后窗口激活稳定
+        let activeDeadline = CFAbsoluteTimeGetCurrent() + 0.3
+        while !isFrontChrome() && CFAbsoluteTimeGetCurrent() < activeDeadline {
+            usleep(30_000)
+        }
+        guard isFrontChrome() else {
+            fputs("Chrome 未处于前台，安全取消发送\n", stderr)
+            exit(1)
+        }
+
+        guard let gmailBtn = findGmailGeminiButton(gmailWeb, winOrigin: winOrigin, winSize: winSize),
+              let bPos = pointAttr(gmailBtn, kAXPositionAttribute),
+              let bSize = sizeAttr(gmailBtn, kAXSizeAttribute) else {
+            fputs("未找到 Gmail 右上角「问问 Gemini」按钮\n", stderr)
+            exit(1)
+        }
+
+        let btnCenter = CGPoint(x: bPos.x + bSize.width / 2, y: bPos.y + bSize.height / 2)
+        clickPoint(btnCenter)
+
+        let gmailStart = CFAbsoluteTimeGetCurrent()
+        let gmailDeadline = gmailStart + 3.5
+        var retriedClick = false
+        while CFAbsoluteTimeGetCurrent() < gmailDeadline {
+            if !isFrontChrome() {
+                fputs("已切离 Chrome，安全取消发送\n", stderr)
+                exit(1)
+            }
+            usleep(100_000)
+            if let found = findGmailGeminiInput(gmailWeb, winOrigin: winOrigin, winSize: winSize) {
+                inputEl = found
+                break
+            }
+            // 若首击仅用于激活网页视图，1.0 秒后自动补点一次按钮中心
+            if !retriedClick && (CFAbsoluteTimeGetCurrent() - gmailStart) >= 1.0 {
+                retriedClick = true
+                clickPoint(btnCenter)
+            }
+        }
+    }
+
+    guard let targetInput = inputEl, isFrontChrome() else {
+        fputs("未找到 Gmail Gemini 输入框，请确认侧边栏可用后重试\n", stderr)
+        exit(1)
+    }
+
+    AXUIElementSetAttributeValue(targetInput, kAXFocusedAttribute as CFString, kCFBooleanTrue)
+    if let iPos = pointAttr(targetInput, kAXPositionAttribute),
+       let iSize = sizeAttr(targetInput, kAXSizeAttribute) {
+        clickPoint(CGPoint(x: iPos.x + min(60, iSize.width / 2), y: iPos.y + iSize.height / 2))
+    }
+    usleep(120_000)
+
+    guard isFrontChrome() else {
+        fputs("发送前 Chrome 失去焦点，已安全中止发送\n", stderr)
+        exit(1)
+    }
+
+    let pb = NSPasteboard.general
+    let (savedItems, skippedTooLarge) = backupPasteboard(pb)
+    let transientType = NSPasteboard.PasteboardType("org.nspasteboard.TransientType")
+    let promptItem = NSPasteboardItem()
+    promptItem.setString(gmailPromptText, forType: .string)
+    promptItem.setData(Data(), forType: transientType)
+
+    pb.clearContents()
+    pb.writeObjects([promptItem])
+    let expectedChangeCount = pb.changeCount
+
+    defer {
+        if !skippedTooLarge && pb.changeCount == expectedChangeCount {
+            restorePasteboard(pb, items: savedItems)
+        }
+    }
+
+    usleep(30_000)
+    guard isFrontChrome() else {
+        fputs("发送前 Chrome 失去焦点，已安全中止发送\n", stderr)
+        exit(1)
+    }
+
+    sendKey(keyCodeForChar(97, fallback: 0), flags: .maskCommand) // Cmd + A
+    usleep(50_000)
+    sendKey(keyCodeForChar(118, fallback: 9), flags: .maskCommand) // Cmd + V
+    usleep(120_000)
+
+    guard isFrontChrome() else {
+        fputs("粘贴后 Chrome 失去焦点，已中止回车发送\n", stderr)
+        exit(1)
+    }
+    sendKey(36) // Return
+    usleep(220_000)
+
+    print("已发送邮件总结与翻译指令给 Gmail Gemini")
+    exit(0)
 }
 
 guard let btn = findGeminiButton(win) else {
@@ -314,7 +537,7 @@ guard isFrontChrome() else {
     exit(1)
 }
 
-let vKeyCode = keyCodeForV()
+let vKeyCode = keyCodeForChar(118, fallback: 9)
 sendKey(vKeyCode, flags: .maskCommand)
 usleep(120_000)
 
@@ -694,6 +917,7 @@ run_swift_helper() {
   local swift_code="$2"
   local prompt_text="$3"
   local bundle_id="$4"
+  local extra_arg="${5:-}"
 
   mkdir -p "$cache_dir"
   chmod 700 "$cache_dir"
@@ -725,7 +949,7 @@ run_swift_helper() {
     trap - EXIT
   fi
 
-  exec "$bin_path" "$prompt_text" "$bundle_id"
+  exec "$bin_path" "$prompt_text" "$bundle_id" "$extra_arg"
 }
 
 get_front_bundle_id() {
@@ -751,7 +975,7 @@ done
 
 case "$FRONT_APP" in
   com.google.Chrome|com.google.Chrome.beta|com.google.Chrome.canary|com.google.Chrome.dev)
-    run_swift_helper "${HOME}/.cache/raycast-ask-gemini" "$CHROME_SWIFT_CODE" "$CHROME_PROMPT" "$FRONT_APP"
+    run_swift_helper "${HOME}/.cache/raycast-ask-gemini" "$CHROME_SWIFT_CODE" "$CHROME_PROMPT" "$FRONT_APP" "$GMAIL_PROMPT"
     ;;
   com.microsoft.Outlook)
     run_swift_helper "${HOME}/.cache/raycast-outlook-copilot" "$OUTLOOK_SWIFT_CODE" "$OUTLOOK_PROMPT" "$FRONT_APP"
