@@ -8,6 +8,7 @@
 | --- | --- | --- |
 | [AI 一键总结（Chrome / Outlook）](smart-ai-summarize.sh) | 自动识别当前最前窗口：在 Chrome 中点击右上角「Ask Gemini」并发送中文结构化总结指令；在 Microsoft Outlook 中展开右侧「Copilot」边栏并发送中文总结与完整翻译指令 | Google Chrome / Microsoft Outlook、Xcode 命令行工具、辅助功能权限 |
 | [默认浏览器快速切换](switch-browser.sh) | 通过修改 `~/.finicky.js` 中的默认浏览器配置，在 macOS 下实现零系统确认弹窗秒切默认浏览器（支持 Chrome、Dia、Safari、Arc、Edge、Firefox 或查看当前状态） | [Finicky](https://github.com/johnste/finicky) |
+| [批量打开分组网址](open-urls.sh) | 按分组一键通过当前系统默认浏览器批量打开一批常用网页；代码与私人网址配置分离，网址保存在本机 `~/.config/open-urls/groups.json` | 无额外依赖 |
 
 ---
 
@@ -48,6 +49,22 @@
 - 传参切换：`switch-browser.sh chrome`、`switch-browser.sh dia`、`switch-browser.sh safari`、`switch-browser.sh arc`、`switch-browser.sh edge`、`switch-browser.sh firefox`
 - 查看当前默认浏览器：`switch-browser.sh status`（不带参数默认执行状态查询）
 - 在 Tinycast / Raycast 中可为常用浏览器分别绑定独立命令（如传入参数 `chrome`、`safari` 等），实现一句话或快捷键无弹窗切换。
+
+---
+
+## 三、批量打开分组网址（open-urls.sh）
+
+### 配置与特点
+
+- 配置文件默认位于 `~/.config/open-urls/groups.json`（首次运行自动生成示例模板，可用环境变量 `OPEN_URLS_CONFIG` 自定义路径）。
+- 脚本本身不包含任何个人网址，可放心同步或公开分享；日常增删网址只改本地配置文件即可。
+
+### 常用命令
+
+- **批量打开整组**：`open-urls.sh <分组名>`（逐个调用系统默认浏览器打开该分组下的全部 `http/https` 网址）
+- **查看所有分组**：`open-urls.sh list`（不带参数默认执行列表查询）
+- **编辑配置文件**：`open-urls.sh edit`（用系统默认文本编辑器打开 `~/.config/open-urls/groups.json`）
+- 适合在 **Tinycast / Raycast** 中按分组分别绑定快捷命令或全局快捷键，一键打开整组网页。
 
 ---
 
