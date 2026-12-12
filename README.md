@@ -1,8 +1,8 @@
 # 个人常用工具脚本
 
-这里整理了平时自用的 Chrome/Edge 浏览器扩展、Mac 端 Raycast 与 Tinycast 脚本、Linux 服务器运维脚本以及 Tampermonkey 油猴脚本，均基于 MIT 协议开源，与文中提及的网站、公司或游戏没有官方关联。
+这里整理了平时自用的 Chrome/Edge 浏览器扩展、Mac 端 Raycast 与 Tinycast 脚本、Loon 插件、Linux 服务器运维脚本以及 Tampermonkey 油猴脚本，均基于 MIT 协议开源，与文中提及的网站、公司或游戏没有官方关联。
 
-**快速导航**：[Chrome/Edge 浏览器扩展](#chromeedge-浏览器扩展) · [Mac 端 Raycast 与 Tinycast 脚本](#mac-端-raycast-与-tinycast-脚本) · [Linux 服务器运维](#linux-服务器运维) · [Tampermonkey 油猴脚本](#tampermonkey-油猴脚本)
+**快速导航**：[Chrome/Edge 浏览器扩展](#chromeedge-浏览器扩展) · [Mac 端 Raycast 与 Tinycast 脚本](#mac-端-raycast-与-tinycast-脚本) · [Loon 插件](#loon-插件) · [Linux 服务器运维](#linux-服务器运维) · [Tampermonkey 油猴脚本](#tampermonkey-油猴脚本)
 
 ## 使用前提醒与风险分级
 
@@ -33,7 +33,7 @@
 
 </details>
 
-表中的「最后更新」按对应文件在仓库中的最新修改日期统计，截至 `2026-12-11`。
+表中的「最后更新」按对应文件在仓库中的最新修改日期统计，截至 `2026-12-12`。
 
 ---
 
@@ -57,6 +57,16 @@
 | AI 一键总结（Chrome / Gmail / Outlook） | 🔴 | 自动识别当前最前窗口：在 Chrome 普通网页调用「Ask Gemini」总结网页，在 Gmail 网页调用内置「问问 Gemini」侧边栏总结并翻译邮件，在 Outlook 展开右侧「Copilot」总结并完整翻译邮件；结束后完整还原原剪贴板（含图片、文件与密码隐私标记），需辅助功能权限与 Xcode 命令行工具 | 2026-12-11 | [说明](Raycast/README.md) · [查看脚本](Raycast/smart-ai-summarize.sh) |
 | 默认浏览器快速切换（Finicky） | 🟢 | 通过原地修改 `~/.finicky.js` 中的 `defaultBrowser`，在 macOS 下零系统确认弹窗秒切 Chrome、Dia、Safari、Arc、Edge、Firefox，并支持查看当前状态 | 2026-12-07 | [说明](Raycast/README.md) · [查看脚本](Raycast/switch-browser.sh) |
 | 批量打开分组网址 | 🟢 | 按分组一键通过系统默认浏览器打开一批常用网页；脚本与个人网址分离（网址存本机 `~/.config/open-urls/groups.json`），支持 `list` 查看分组与 `edit` 快速编辑 | 2026-12-11 | [说明](Raycast/README.md) · [查看脚本](Raycast/open-urls.sh) |
+
+---
+
+## Loon 插件
+
+纯声明式原生 `.lpx` 插件，无外部脚本依赖。在 Loon 中点击「插件 → `+`」粘贴对应 Raw 链接即可安装。
+
+| 插件 | 风险 | 用途 | 最后更新 | 说明与安装 |
+| --- | :---: | --- | :---: | --- |
+| 银行金融 防 VPN 检测 | 🟢 | 覆盖 138 个国内银行、支付清算、数字人民币与主流证券根域名，通过 `skip-proxy`、`real-ip`、`DIRECT` 与免 MitM 四层协同减少代理检测报警（改编自 [your98k/Rule-Hub](https://github.com/your98k/Rule-Hub)；建行 App 需配合 iOS 快捷指令自动化） | 2026-12-12 | [说明](Loon/README.md) · [Raw 链接](https://raw.githubusercontent.com/iamvicliu/Script/main/Loon/BankVPNGuard.lpx) |
 
 ---
 

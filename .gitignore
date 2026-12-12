@@ -1,6 +1,5 @@
 .DS_Store
 Thumbs.db
-/Loon/
 .env
 .env.*
 *.swp

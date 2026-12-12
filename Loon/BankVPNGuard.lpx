@@ -1,0 +1,164 @@
+#!name = 银行金融 防 VPN 检测
+#!desc = 银行、支付清算、数字人民币与主流证券 App 直连、真实 IP、跳过系统代理与免 MitM（改编自 your98k/Rule-Hub BankVPNGuard；实测建行需配合 iOS 快捷指令自动化）
+#!author = your98k (Loon 适配版)
+#!homepage = https://github.com/your98k/Rule-Hub
+#!icon = https://raw.githubusercontent.com/your98k/Rule-Hub/main/assets/icons/BankVPNGuard.png
+#!system = iOS, iPadOS, macOS
+#!loon_version = 3.2.0
+#!date = 2026-12-12
+
+[General]
+skip-proxy = icbc.com.cn,*.icbc.com.cn,95588.com,*.95588.com,95588.com.cn,*.95588.com.cn,dccnet.com.cn,*.dccnet.com.cn,icbccs.com.cn,*.icbccs.com.cn,abchina.com,*.abchina.com,abchina.com.cn,*.abchina.com.cn,95599.cn,*.95599.cn,boc.cn,*.boc.cn,bankofchina.com,*.bankofchina.com,bank-of-china.com,*.bank-of-china.com,95566.cn,*.95566.cn,bocservices.com.cn,*.bocservices.com.cn,ccb.com,*.ccb.com,ccb.cn,*.ccb.cn,ccb.com.cn,*.ccb.com.cn,95533.com,*.95533.com,bankcomm.com,*.bankcomm.com,bankcomm.cn,*.bankcomm.cn,95559.com.cn,*.95559.com.cn,psbc.com,*.psbc.com,95580.com,*.95580.com,cmbchina.com,*.cmbchina.com,cmbchina.cn,*.cmbchina.cn,cmbimg.com,*.cmbimg.com,cmbimg.cn,*.cmbimg.cn,cmbt.cn,*.cmbt.cn,cmburl.cn,*.cmburl.cn,95555.com,*.95555.com,8008205555.com,*.8008205555.com,spdb.com.cn,*.spdb.com.cn,spdbccc.com.cn,*.spdbccc.com.cn,95528.com.cn,*.95528.com.cn,citicbank.com,*.citicbank.com,ecitic.com,*.ecitic.com,95558.com,*.95558.com,cebbank.com,*.cebbank.com,95595.com,*.95595.com,hxb.com.cn,*.hxb.com.cn,95577.com,*.95577.com,cmbc.com.cn,*.cmbc.com.cn,95568.com,*.95568.com,cgbchina.com.cn,*.cgbchina.com.cn,95508.com,*.95508.com,pingan.com,*.pingan.com,pingan.com.cn,*.pingan.com.cn,pingan.cn,*.pingan.cn,sdb.com.cn,*.sdb.com.cn,1qianbao.com,*.1qianbao.com,yqb.com,*.yqb.com,cib.com.cn,*.cib.com.cn,cibfintech.com,*.cibfintech.com,95561.com.cn,*.95561.com.cn,czbank.com,*.czbank.com,cbhb.com.cn,*.cbhb.com.cn,hfbank.com.cn,*.hfbank.com.cn,bankofbeijing.com.cn,*.bankofbeijing.com.cn,bosc.cn,*.bosc.cn,bankofshanghai.com,*.bankofshanghai.com,jsbchina.cn,*.jsbchina.cn,nbcb.com.cn,*.nbcb.com.cn,hzbank.com.cn,*.hzbank.com.cn,njcb.com.cn,*.njcb.com.cn,bocd.com.cn,*.bocd.com.cn,hsbank.com.cn,*.hsbank.com.cn,cscb.cn,*.cscb.cn,qdccb.com,*.qdccb.com,gzcb.com.cn,*.gzcb.com.cn,cqcbank.com,*.cqcbank.com,jlbank.com.cn,*.jlbank.com.cn,srcb.com,*.srcb.com,bjrcb.com,*.bjrcb.com,grcbank.com,*.grcbank.com,cdrcb.com,*.cdrcb.com,cdrcbank.com,*.cdrcbank.com,cqrcb.com,*.cqrcb.com,webank.com,*.webank.com,webankcdn.net,*.webankcdn.net,wbweilicai.com,*.wbweilicai.com,mybank.cn,*.mybank.cn,aibank.com,*.aibank.com,xwbank.com,*.xwbank.com,z-bank.com,*.z-bank.com,yillionbank.com,*.yillionbank.com,suningbank.com,*.suningbank.com,hsbc.com.cn,*.hsbc.com.cn,hsbcfts.com.cn,*.hsbcfts.com.cn,standardchartered.com.cn,*.standardchartered.com.cn,citibank.com.cn,*.citibank.com.cn,hangseng.com.cn,*.hangseng.com.cn,hkbea.com.cn,*.hkbea.com.cn,dbs.com.cn,*.dbs.com.cn,unionpay.com,*.unionpay.com,unionpay.net,*.unionpay.net,unionpaysecure.com,*.unionpaysecure.com,95516.com,*.95516.com,95516.net,*.95516.net,chinapay.com,*.chinapay.com,chinaums.com,*.chinaums.com,cup.com.cn,*.cup.com.cn,cup62.cn,*.cup62.cn,alipay.com,*.alipay.com,alipay.cn,*.alipay.cn,alipayobjects.com,*.alipayobjects.com,antfin.com,*.antfin.com,antgroup.com,*.antgroup.com,tenpay.com,*.tenpay.com,wechatpay.cn,*.wechatpay.cn,jdpay.com,*.jdpay.com,wangyin.com,*.wangyin.com,chinabank.com.cn,*.chinabank.com.cn,epcc.com.cn,*.epcc.com.cn,netsunion.com,*.netsunion.com,cfca.com.cn,*.cfca.com.cn,pbc.gov.cn,*.pbc.gov.cn,pbccrc.org.cn,*.pbccrc.org.cn,pbcdci.cn,*.pbcdci.cn,eastmoney.com,*.eastmoney.com,1234567.com.cn,*.1234567.com.cn,10jqka.com.cn,*.10jqka.com.cn,hexin.cn,*.hexin.cn,htsc.com.cn,*.htsc.com.cn,zhangle.com,*.zhangle.com,gtja.com,*.gtja.com,gf.com.cn,*.gf.com.cn,cmschina.com.cn,*.cmschina.com.cn,newone.com.cn,*.newone.com.cn,citics.com,*.citics.com,csc108.com,*.csc108.com,chinastock.com.cn,*.chinastock.com.cn,swhysc.com,*.swhysc.com,htsec.com,*.htsec.com,guosen.com.cn,*.guosen.com.cn,xyzq.com.cn,*.xyzq.com.cn,xyzq.cn,*.xyzq.cn,cicc.com,*.cicc.com,ciccwm.com,*.ciccwm.com,danjuanfunds.com,*.danjuanfunds.com
+real-ip = icbc.com.cn,*.icbc.com.cn,95588.com,*.95588.com,95588.com.cn,*.95588.com.cn,dccnet.com.cn,*.dccnet.com.cn,icbccs.com.cn,*.icbccs.com.cn,abchina.com,*.abchina.com,abchina.com.cn,*.abchina.com.cn,95599.cn,*.95599.cn,boc.cn,*.boc.cn,bankofchina.com,*.bankofchina.com,bank-of-china.com,*.bank-of-china.com,95566.cn,*.95566.cn,bocservices.com.cn,*.bocservices.com.cn,ccb.com,*.ccb.com,ccb.cn,*.ccb.cn,ccb.com.cn,*.ccb.com.cn,95533.com,*.95533.com,bankcomm.com,*.bankcomm.com,bankcomm.cn,*.bankcomm.cn,95559.com.cn,*.95559.com.cn,psbc.com,*.psbc.com,95580.com,*.95580.com,cmbchina.com,*.cmbchina.com,cmbchina.cn,*.cmbchina.cn,cmbimg.com,*.cmbimg.com,cmbimg.cn,*.cmbimg.cn,cmbt.cn,*.cmbt.cn,cmburl.cn,*.cmburl.cn,95555.com,*.95555.com,8008205555.com,*.8008205555.com,spdb.com.cn,*.spdb.com.cn,spdbccc.com.cn,*.spdbccc.com.cn,95528.com.cn,*.95528.com.cn,citicbank.com,*.citicbank.com,ecitic.com,*.ecitic.com,95558.com,*.95558.com,cebbank.com,*.cebbank.com,95595.com,*.95595.com,hxb.com.cn,*.hxb.com.cn,95577.com,*.95577.com,cmbc.com.cn,*.cmbc.com.cn,95568.com,*.95568.com,cgbchina.com.cn,*.cgbchina.com.cn,95508.com,*.95508.com,pingan.com,*.pingan.com,pingan.com.cn,*.pingan.com.cn,pingan.cn,*.pingan.cn,sdb.com.cn,*.sdb.com.cn,1qianbao.com,*.1qianbao.com,yqb.com,*.yqb.com,cib.com.cn,*.cib.com.cn,cibfintech.com,*.cibfintech.com,95561.com.cn,*.95561.com.cn,czbank.com,*.czbank.com,cbhb.com.cn,*.cbhb.com.cn,hfbank.com.cn,*.hfbank.com.cn,bankofbeijing.com.cn,*.bankofbeijing.com.cn,bosc.cn,*.bosc.cn,bankofshanghai.com,*.bankofshanghai.com,jsbchina.cn,*.jsbchina.cn,nbcb.com.cn,*.nbcb.com.cn,hzbank.com.cn,*.hzbank.com.cn,njcb.com.cn,*.njcb.com.cn,bocd.com.cn,*.bocd.com.cn,hsbank.com.cn,*.hsbank.com.cn,cscb.cn,*.cscb.cn,qdccb.com,*.qdccb.com,gzcb.com.cn,*.gzcb.com.cn,cqcbank.com,*.cqcbank.com,jlbank.com.cn,*.jlbank.com.cn,srcb.com,*.srcb.com,bjrcb.com,*.bjrcb.com,grcbank.com,*.grcbank.com,cdrcb.com,*.cdrcb.com,cdrcbank.com,*.cdrcbank.com,cqrcb.com,*.cqrcb.com,webank.com,*.webank.com,webankcdn.net,*.webankcdn.net,wbweilicai.com,*.wbweilicai.com,mybank.cn,*.mybank.cn,aibank.com,*.aibank.com,xwbank.com,*.xwbank.com,z-bank.com,*.z-bank.com,yillionbank.com,*.yillionbank.com,suningbank.com,*.suningbank.com,hsbc.com.cn,*.hsbc.com.cn,hsbcfts.com.cn,*.hsbcfts.com.cn,standardchartered.com.cn,*.standardchartered.com.cn,citibank.com.cn,*.citibank.com.cn,hangseng.com.cn,*.hangseng.com.cn,hkbea.com.cn,*.hkbea.com.cn,dbs.com.cn,*.dbs.com.cn,unionpay.com,*.unionpay.com,unionpay.net,*.unionpay.net,unionpaysecure.com,*.unionpaysecure.com,95516.com,*.95516.com,95516.net,*.95516.net,chinapay.com,*.chinapay.com,chinaums.com,*.chinaums.com,cup.com.cn,*.cup.com.cn,cup62.cn,*.cup62.cn,alipay.com,*.alipay.com,alipay.cn,*.alipay.cn,alipayobjects.com,*.alipayobjects.com,antfin.com,*.antfin.com,antgroup.com,*.antgroup.com,tenpay.com,*.tenpay.com,wechatpay.cn,*.wechatpay.cn,jdpay.com,*.jdpay.com,wangyin.com,*.wangyin.com,chinabank.com.cn,*.chinabank.com.cn,epcc.com.cn,*.epcc.com.cn,netsunion.com,*.netsunion.com,cfca.com.cn,*.cfca.com.cn,pbc.gov.cn,*.pbc.gov.cn,pbccrc.org.cn,*.pbccrc.org.cn,pbcdci.cn,*.pbcdci.cn,eastmoney.com,*.eastmoney.com,1234567.com.cn,*.1234567.com.cn,10jqka.com.cn,*.10jqka.com.cn,hexin.cn,*.hexin.cn,htsc.com.cn,*.htsc.com.cn,zhangle.com,*.zhangle.com,gtja.com,*.gtja.com,gf.com.cn,*.gf.com.cn,cmschina.com.cn,*.cmschina.com.cn,newone.com.cn,*.newone.com.cn,citics.com,*.citics.com,csc108.com,*.csc108.com,chinastock.com.cn,*.chinastock.com.cn,swhysc.com,*.swhysc.com,htsec.com,*.htsec.com,guosen.com.cn,*.guosen.com.cn,xyzq.com.cn,*.xyzq.com.cn,xyzq.cn,*.xyzq.cn,cicc.com,*.cicc.com,ciccwm.com,*.ciccwm.com,danjuanfunds.com,*.danjuanfunds.com
+
+[Rule]
+# 国有六大行
+DOMAIN-SUFFIX,icbc.com.cn,DIRECT
+DOMAIN-SUFFIX,95588.com,DIRECT
+DOMAIN-SUFFIX,95588.com.cn,DIRECT
+DOMAIN-SUFFIX,dccnet.com.cn,DIRECT
+DOMAIN-SUFFIX,icbccs.com.cn,DIRECT
+DOMAIN-SUFFIX,abchina.com,DIRECT
+DOMAIN-SUFFIX,abchina.com.cn,DIRECT
+DOMAIN-SUFFIX,95599.cn,DIRECT
+DOMAIN-SUFFIX,boc.cn,DIRECT
+DOMAIN-SUFFIX,bankofchina.com,DIRECT
+DOMAIN-SUFFIX,bank-of-china.com,DIRECT
+DOMAIN-SUFFIX,95566.cn,DIRECT
+DOMAIN-SUFFIX,bocservices.com.cn,DIRECT
+DOMAIN-SUFFIX,ccb.com,DIRECT
+DOMAIN-SUFFIX,ccb.cn,DIRECT
+DOMAIN-SUFFIX,ccb.com.cn,DIRECT
+DOMAIN-SUFFIX,95533.com,DIRECT
+DOMAIN-SUFFIX,bankcomm.com,DIRECT
+DOMAIN-SUFFIX,bankcomm.cn,DIRECT
+DOMAIN-SUFFIX,95559.com.cn,DIRECT
+DOMAIN-SUFFIX,psbc.com,DIRECT
+DOMAIN-SUFFIX,95580.com,DIRECT
+
+# 全国性股份制银行
+DOMAIN-SUFFIX,cmbchina.com,DIRECT
+DOMAIN-SUFFIX,cmbchina.cn,DIRECT
+DOMAIN-SUFFIX,cmbimg.com,DIRECT
+DOMAIN-SUFFIX,cmbimg.cn,DIRECT
+DOMAIN-SUFFIX,cmbt.cn,DIRECT
+DOMAIN-SUFFIX,cmburl.cn,DIRECT
+DOMAIN-SUFFIX,95555.com,DIRECT
+DOMAIN-SUFFIX,8008205555.com,DIRECT
+DOMAIN-SUFFIX,spdb.com.cn,DIRECT
+DOMAIN-SUFFIX,spdbccc.com.cn,DIRECT
+DOMAIN-SUFFIX,95528.com.cn,DIRECT
+DOMAIN-SUFFIX,citicbank.com,DIRECT
+DOMAIN-SUFFIX,ecitic.com,DIRECT
+DOMAIN-SUFFIX,95558.com,DIRECT
+DOMAIN-SUFFIX,cebbank.com,DIRECT
+DOMAIN-SUFFIX,95595.com,DIRECT
+DOMAIN-SUFFIX,hxb.com.cn,DIRECT
+DOMAIN-SUFFIX,95577.com,DIRECT
+DOMAIN-SUFFIX,cmbc.com.cn,DIRECT
+DOMAIN-SUFFIX,95568.com,DIRECT
+DOMAIN-SUFFIX,cgbchina.com.cn,DIRECT
+DOMAIN-SUFFIX,95508.com,DIRECT
+DOMAIN-SUFFIX,pingan.com,DIRECT
+DOMAIN-SUFFIX,pingan.com.cn,DIRECT
+DOMAIN-SUFFIX,pingan.cn,DIRECT
+DOMAIN-SUFFIX,sdb.com.cn,DIRECT
+DOMAIN-SUFFIX,1qianbao.com,DIRECT
+DOMAIN-SUFFIX,yqb.com,DIRECT
+DOMAIN-SUFFIX,cib.com.cn,DIRECT
+DOMAIN-SUFFIX,cibfintech.com,DIRECT
+DOMAIN-SUFFIX,95561.com.cn,DIRECT
+DOMAIN-SUFFIX,czbank.com,DIRECT
+DOMAIN-SUFFIX,cbhb.com.cn,DIRECT
+DOMAIN-SUFFIX,hfbank.com.cn,DIRECT
+
+# 城商行、农商行、民营银行与外资中国区
+DOMAIN-SUFFIX,bankofbeijing.com.cn,DIRECT
+DOMAIN-SUFFIX,bosc.cn,DIRECT
+DOMAIN-SUFFIX,bankofshanghai.com,DIRECT
+DOMAIN-SUFFIX,jsbchina.cn,DIRECT
+DOMAIN-SUFFIX,nbcb.com.cn,DIRECT
+DOMAIN-SUFFIX,hzbank.com.cn,DIRECT
+DOMAIN-SUFFIX,njcb.com.cn,DIRECT
+DOMAIN-SUFFIX,bocd.com.cn,DIRECT
+DOMAIN-SUFFIX,hsbank.com.cn,DIRECT
+DOMAIN-SUFFIX,cscb.cn,DIRECT
+DOMAIN-SUFFIX,qdccb.com,DIRECT
+DOMAIN-SUFFIX,gzcb.com.cn,DIRECT
+DOMAIN-SUFFIX,cqcbank.com,DIRECT
+DOMAIN-SUFFIX,jlbank.com.cn,DIRECT
+DOMAIN-SUFFIX,srcb.com,DIRECT
+DOMAIN-SUFFIX,bjrcb.com,DIRECT
+DOMAIN-SUFFIX,grcbank.com,DIRECT
+DOMAIN-SUFFIX,cdrcb.com,DIRECT
+DOMAIN-SUFFIX,cdrcbank.com,DIRECT
+DOMAIN-SUFFIX,cqrcb.com,DIRECT
+DOMAIN-SUFFIX,webank.com,DIRECT
+DOMAIN-SUFFIX,webankcdn.net,DIRECT
+DOMAIN-SUFFIX,wbweilicai.com,DIRECT
+DOMAIN-SUFFIX,mybank.cn,DIRECT
+DOMAIN-SUFFIX,aibank.com,DIRECT
+DOMAIN-SUFFIX,xwbank.com,DIRECT
+DOMAIN-SUFFIX,z-bank.com,DIRECT
+DOMAIN-SUFFIX,yillionbank.com,DIRECT
+DOMAIN-SUFFIX,suningbank.com,DIRECT
+DOMAIN-SUFFIX,hsbc.com.cn,DIRECT
+DOMAIN-SUFFIX,hsbcfts.com.cn,DIRECT
+DOMAIN-SUFFIX,standardchartered.com.cn,DIRECT
+DOMAIN-SUFFIX,citibank.com.cn,DIRECT
+DOMAIN-SUFFIX,hangseng.com.cn,DIRECT
+DOMAIN-SUFFIX,hkbea.com.cn,DIRECT
+DOMAIN-SUFFIX,dbs.com.cn,DIRECT
+
+# 支付清算、数字人民币与金融认证中心
+DOMAIN-SUFFIX,unionpay.com,DIRECT
+DOMAIN-SUFFIX,unionpay.net,DIRECT
+DOMAIN-SUFFIX,unionpaysecure.com,DIRECT
+DOMAIN-SUFFIX,95516.com,DIRECT
+DOMAIN-SUFFIX,95516.net,DIRECT
+DOMAIN-SUFFIX,chinapay.com,DIRECT
+DOMAIN-SUFFIX,chinaums.com,DIRECT
+DOMAIN-SUFFIX,cup.com.cn,DIRECT
+DOMAIN-SUFFIX,cup62.cn,DIRECT
+DOMAIN-SUFFIX,alipay.com,DIRECT
+DOMAIN-SUFFIX,alipay.cn,DIRECT
+DOMAIN-SUFFIX,alipayobjects.com,DIRECT
+DOMAIN-SUFFIX,antfin.com,DIRECT
+DOMAIN-SUFFIX,antgroup.com,DIRECT
+DOMAIN-SUFFIX,tenpay.com,DIRECT
+DOMAIN-SUFFIX,wechatpay.cn,DIRECT
+DOMAIN-SUFFIX,jdpay.com,DIRECT
+DOMAIN-SUFFIX,wangyin.com,DIRECT
+DOMAIN-SUFFIX,chinabank.com.cn,DIRECT
+DOMAIN-SUFFIX,epcc.com.cn,DIRECT
+DOMAIN-SUFFIX,netsunion.com,DIRECT
+DOMAIN-SUFFIX,cfca.com.cn,DIRECT
+DOMAIN-SUFFIX,pbc.gov.cn,DIRECT
+DOMAIN-SUFFIX,pbccrc.org.cn,DIRECT
+DOMAIN-SUFFIX,pbcdci.cn,DIRECT
+
+# 国内主流证券与基金交易
+DOMAIN-SUFFIX,eastmoney.com,DIRECT
+DOMAIN-SUFFIX,1234567.com.cn,DIRECT
+DOMAIN-SUFFIX,10jqka.com.cn,DIRECT
+DOMAIN-SUFFIX,hexin.cn,DIRECT
+DOMAIN-SUFFIX,htsc.com.cn,DIRECT
+DOMAIN-SUFFIX,zhangle.com,DIRECT
+DOMAIN-SUFFIX,gtja.com,DIRECT
+DOMAIN-SUFFIX,gf.com.cn,DIRECT
+DOMAIN-SUFFIX,cmschina.com.cn,DIRECT
+DOMAIN-SUFFIX,newone.com.cn,DIRECT
+DOMAIN-SUFFIX,citics.com,DIRECT
+DOMAIN-SUFFIX,csc108.com,DIRECT
+DOMAIN-SUFFIX,chinastock.com.cn,DIRECT
+DOMAIN-SUFFIX,swhysc.com,DIRECT
+DOMAIN-SUFFIX,htsec.com,DIRECT
+DOMAIN-SUFFIX,guosen.com.cn,DIRECT
+DOMAIN-SUFFIX,xyzq.com.cn,DIRECT
+DOMAIN-SUFFIX,xyzq.cn,DIRECT
+DOMAIN-SUFFIX,cicc.com,DIRECT
+DOMAIN-SUFFIX,ciccwm.com,DIRECT
+DOMAIN-SUFFIX,danjuanfunds.com,DIRECT
+
+[MitM]
+hostname = -icbc.com.cn,-*.icbc.com.cn,-95588.com,-*.95588.com,-95588.com.cn,-*.95588.com.cn,-dccnet.com.cn,-*.dccnet.com.cn,-icbccs.com.cn,-*.icbccs.com.cn,-abchina.com,-*.abchina.com,-abchina.com.cn,-*.abchina.com.cn,-95599.cn,-*.95599.cn,-boc.cn,-*.boc.cn,-bankofchina.com,-*.bankofchina.com,-bank-of-china.com,-*.bank-of-china.com,-95566.cn,-*.95566.cn,-bocservices.com.cn,-*.bocservices.com.cn,-ccb.com,-*.ccb.com,-ccb.cn,-*.ccb.cn,-ccb.com.cn,-*.ccb.com.cn,-95533.com,-*.95533.com,-bankcomm.com,-*.bankcomm.com,-bankcomm.cn,-*.bankcomm.cn,-95559.com.cn,-*.95559.com.cn,-psbc.com,-*.psbc.com,-95580.com,-*.95580.com,-cmbchina.com,-*.cmbchina.com,-cmbchina.cn,-*.cmbchina.cn,-cmbimg.com,-*.cmbimg.com,-cmbimg.cn,-*.cmbimg.cn,-cmbt.cn,-*.cmbt.cn,-cmburl.cn,-*.cmburl.cn,-95555.com,-*.95555.com,-8008205555.com,-*.8008205555.com,-spdb.com.cn,-*.spdb.com.cn,-spdbccc.com.cn,-*.spdbccc.com.cn,-95528.com.cn,-*.95528.com.cn,-citicbank.com,-*.citicbank.com,-ecitic.com,-*.ecitic.com,-95558.com,-*.95558.com,-cebbank.com,-*.cebbank.com,-95595.com,-*.95595.com,-hxb.com.cn,-*.hxb.com.cn,-95577.com,-*.95577.com,-cmbc.com.cn,-*.cmbc.com.cn,-95568.com,-*.95568.com,-cgbchina.com.cn,-*.cgbchina.com.cn,-95508.com,-*.95508.com,-pingan.com,-*.pingan.com,-pingan.com.cn,-*.pingan.com.cn,-pingan.cn,-*.pingan.cn,-sdb.com.cn,-*.sdb.com.cn,-1qianbao.com,-*.1qianbao.com,-yqb.com,-*.yqb.com,-cib.com.cn,-*.cib.com.cn,-cibfintech.com,-*.cibfintech.com,-95561.com.cn,-*.95561.com.cn,-czbank.com,-*.czbank.com,-cbhb.com.cn,-*.cbhb.com.cn,-hfbank.com.cn,-*.hfbank.com.cn,-bankofbeijing.com.cn,-*.bankofbeijing.com.cn,-bosc.cn,-*.bosc.cn,-bankofshanghai.com,-*.bankofshanghai.com,-jsbchina.cn,-*.jsbchina.cn,-nbcb.com.cn,-*.nbcb.com.cn,-hzbank.com.cn,-*.hzbank.com.cn,-njcb.com.cn,-*.njcb.com.cn,-bocd.com.cn,-*.bocd.com.cn,-hsbank.com.cn,-*.hsbank.com.cn,-cscb.cn,-*.cscb.cn,-qdccb.com,-*.qdccb.com,-gzcb.com.cn,-*.gzcb.com.cn,-cqcbank.com,-*.cqcbank.com,-jlbank.com.cn,-*.jlbank.com.cn,-srcb.com,-*.srcb.com,-bjrcb.com,-*.bjrcb.com,-grcbank.com,-*.grcbank.com,-cdrcb.com,-*.cdrcb.com,-cdrcbank.com,-*.cdrcbank.com,-cqrcb.com,-*.cqrcb.com,-webank.com,-*.webank.com,-webankcdn.net,-*.webankcdn.net,-wbweilicai.com,-*.wbweilicai.com,-mybank.cn,-*.mybank.cn,-aibank.com,-*.aibank.com,-xwbank.com,-*.xwbank.com,-z-bank.com,-*.z-bank.com,-yillionbank.com,-*.yillionbank.com,-suningbank.com,-*.suningbank.com,-hsbc.com.cn,-*.hsbc.com.cn,-hsbcfts.com.cn,-*.hsbcfts.com.cn,-standardchartered.com.cn,-*.standardchartered.com.cn,-citibank.com.cn,-*.citibank.com.cn,-hangseng.com.cn,-*.hangseng.com.cn,-hkbea.com.cn,-*.hkbea.com.cn,-dbs.com.cn,-*.dbs.com.cn,-unionpay.com,-*.unionpay.com,-unionpay.net,-*.unionpay.net,-unionpaysecure.com,-*.unionpaysecure.com,-95516.com,-*.95516.com,-95516.net,-*.95516.net,-chinapay.com,-*.chinapay.com,-chinaums.com,-*.chinaums.com,-cup.com.cn,-*.cup.com.cn,-cup62.cn,-*.cup62.cn,-alipay.com,-*.alipay.com,-alipay.cn,-*.alipay.cn,-alipayobjects.com,-*.alipayobjects.com,-antfin.com,-*.antfin.com,-antgroup.com,-*.antgroup.com,-tenpay.com,-*.tenpay.com,-wechatpay.cn,-*.wechatpay.cn,-jdpay.com,-*.jdpay.com,-wangyin.com,-*.wangyin.com,-chinabank.com.cn,-*.chinabank.com.cn,-epcc.com.cn,-*.epcc.com.cn,-netsunion.com,-*.netsunion.com,-cfca.com.cn,-*.cfca.com.cn,-pbc.gov.cn,-*.pbc.gov.cn,-pbccrc.org.cn,-*.pbccrc.org.cn,-pbcdci.cn,-*.pbcdci.cn,-eastmoney.com,-*.eastmoney.com,-1234567.com.cn,-*.1234567.com.cn,-10jqka.com.cn,-*.10jqka.com.cn,-hexin.cn,-*.hexin.cn,-htsc.com.cn,-*.htsc.com.cn,-zhangle.com,-*.zhangle.com,-gtja.com,-*.gtja.com,-gf.com.cn,-*.gf.com.cn,-cmschina.com.cn,-*.cmschina.com.cn,-newone.com.cn,-*.newone.com.cn,-citics.com,-*.citics.com,-csc108.com,-*.csc108.com,-chinastock.com.cn,-*.chinastock.com.cn,-swhysc.com,-*.swhysc.com,-htsec.com,-*.htsec.com,-guosen.com.cn,-*.guosen.com.cn,-xyzq.com.cn,-*.xyzq.com.cn,-xyzq.cn,-*.xyzq.cn,-cicc.com,-*.cicc.com,-ciccwm.com,-*.ciccwm.com,-danjuanfunds.com,-*.danjuanfunds.com
