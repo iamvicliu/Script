@@ -1,6 +1,8 @@
 #!/usr/bin/env bash
 # 批量打开指定分组下的网址（通过系统默认浏览器打开，配置与脚本分离）
 set -euo pipefail
+export LANG="${LANG:-en_US.UTF-8}"
+export LC_ALL="${LC_ALL:-en_US.UTF-8}"
 
 CONFIG_FILE="${OPEN_URLS_CONFIG:-$HOME/.config/open-urls/groups.json}"
 ACTION="${1:-list}"
@@ -95,5 +97,5 @@ while IFS= read -r url; do
   sleep 0.15
 done <<< "$URLS_OUTPUT"
 
-echo "已打开「$ACTION」分组的 $COUNT 个网址"
-osascript -e "display notification \"已打开「$ACTION」分组（共 $COUNT 个网址）\" with title \"打开网址\"" >/dev/null 2>&1 || true
+echo "已打开「${ACTION}」分组的 ${COUNT} 个网址"
+osascript -e "display notification \"已打开「${ACTION}」分组（共 ${COUNT} 个网址）\" with title \"打开网址\"" >/dev/null 2>&1 || true
