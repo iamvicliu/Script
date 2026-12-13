@@ -1,8 +1,8 @@
 // ==UserScript==
 // @name         POE2 WeGameBD增强
 // @namespace    local.codex.wegame.poe2
-// @version      1.1.15
-// @updated      2026-12-14 07:25:00
+// @version      1.1.16
+// @updated      2026-12-14 07:39:00
 // @description  在 WeGame 流放之路2 BD 分享页底部展示可复制的文字版 BD 信息（面板/评分/装备/珠宝/天赋/技能与DPS）
 // @author       维克牛
 // @license      MIT
@@ -26,7 +26,7 @@
   const BASE_INFO_API = "https://www.wegame.com.cn/api/v1/wegame.pallas.poe2.Poe2BaseInfo/BtGetBase";
   const PANEL_ID = "codex-poe2-skill-text-panel";
   const STYLE_ID = "codex-poe2-skill-text-style";
-  const SCRIPT_UPDATED_AT = "2026-12-14 07:25:00";
+  const SCRIPT_UPDATED_AT = "2026-12-14 07:39:00";
   const COLLAPSE_STORAGE_KEY = "codex-poe2-wegamebd-collapse-v1";
   const NAME_LANGS = ["cn", "tw", "us"];
   const NAME_LANG_LABELS = { cn: "简体", tw: "繁体", us: "EN" };
@@ -1116,17 +1116,14 @@
     const jewelData = tree.jewel_data && typeof tree.jewel_data === "object" ? Object.keys(tree.jewel_data) : [];
     const assigned = Number(profilePayload?.assigned_talent_count || 0) || hashes.length || 0;
     const total = Number(profilePayload?.total_talent_count || 0) || 0;
-    const unspent = total > assigned ? total - assigned : 0;
     if (!assigned && !total && !questStats.length && !set1.length && !set2.length && !jewelData.length) return null;
-    return { assigned, total, unspent, set1Count: set1.length, set2Count: set2.length, jewelSocketCount: jewelData.length, questStats };
+    return { assigned, total, set1Count: set1.length, set2Count: set2.length, jewelSocketCount: jewelData.length, questStats };
   }
 
   function formatTalentText(talent) {
     const lines = [];
     if (talent.assigned || talent.total) {
-      const pointText = talent.total
-        ? `${talent.assigned} / ${talent.total}${talent.unspent ? ` (未分配 ${talent.unspent})` : ""}`
-        : `${talent.assigned}`;
+      const pointText = talent.total ? `${talent.assigned} / ${talent.total}` : `${talent.assigned}`;
       lines.push(`天赋点: ${pointText}`);
     }
     lines.push(`武器1: ${talent.set1Count || 0}`);
@@ -2151,7 +2148,7 @@
     const section = document.createElement("section");
     section.className = "codex-item-section";
     const pointSummary = lastTalent.total
-      ? `天赋点 ${lastTalent.assigned}/${lastTalent.total}${lastTalent.unspent ? ` (未分配 ${lastTalent.unspent})` : ""}`
+      ? `天赋点 ${lastTalent.assigned}/${lastTalent.total}`
       : (lastTalent.assigned ? `天赋点 ${lastTalent.assigned}` : "");
     const summary = [
       pointSummary,
