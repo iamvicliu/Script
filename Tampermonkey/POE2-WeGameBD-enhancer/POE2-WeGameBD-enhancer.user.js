@@ -1,9 +1,9 @@
 // ==UserScript==
 // @name         POE2 WeGameBD增强
 // @namespace    local.codex.wegame.poe2
-// @version      1.1.13
-// @updated      2026-11-29 12:00:00
-// @description  在 WeGame 流放之路2 BD 分享页底部展示可复制的文字版技能信息
+// @version      1.1.14
+// @updated      2026-12-14 07:16:00
+// @description  在 WeGame 流放之路2 BD 分享页底部展示可复制的文字版 BD 信息（面板/评分/装备/珠宝/天赋/技能与DPS）
 // @author       维克牛
 // @license      MIT
 // @homepageURL  https://github.com/iamvicliu/Script/tree/main/Tampermonkey/POE2-WeGameBD-enhancer
@@ -25,7 +25,7 @@
   const API_BASE = "https://www.wegame.com.cn/api/v1/wegame.pallas.poe2.Profile";
   const PANEL_ID = "codex-poe2-skill-text-panel";
   const STYLE_ID = "codex-poe2-skill-text-style";
-  const SCRIPT_UPDATED_AT = "2026-11-29 12:00:00";
+  const SCRIPT_UPDATED_AT = "2026-12-14 07:16:00";
   const COLLAPSE_STORAGE_KEY = "codex-poe2-wegamebd-collapse-v1";
   const NAME_LANGS = ["cn", "tw", "us"];
   const NAME_LANG_LABELS = { cn: "简体", tw: "繁体", us: "EN" };
@@ -37,6 +37,8 @@
   let lastJewels = [];
   let lastTalent = null;
   let lastBuildInfo = null;
+  let lastPanelAttr = null;
+  let lastSkillsDps = [];
   let mountWatcherStarted = false;
   let currentFilter = "all";
   let currentSort = "original";
@@ -281,9 +283,11 @@
   }
 
   function currentCopyText() {
-    if (!lastBuildInfo && !lastTalent && !lastEquipment.length && !lastJewels.length && (!lastRows.length || currentNameLang === "cn")) return lastText;
+    if (!lastBuildInfo && !lastPanelAttr && !lastSkillsDps.length && !lastTalent && !lastEquipment.length && !lastJewels.length && (!lastRows.length || currentNameLang === "cn")) return lastText;
     const parts = [];
     if (lastBuildInfo) parts.push("【BD信息】\n" + formatBuildInfoText(lastBuildInfo));
+    if (lastPanelAttr) parts.push("【角色面板】\n" + formatPanelAttrText(lastPanelAttr));
+    if (lastSkillsDps.length) parts.push("【技能DPS】\n" + formatSkillsDpsText(lastSkillsDps));
     if (lastEquipment.length) parts.push("【装备/药剂/护符】\n" + lastEquipment.map(formatItemText).join("\n\n"));
     if (lastJewels.length) parts.push("【珠宝】\n" + lastJewels.map(formatItemText).join("\n\n"));
     if (lastTalent) parts.push("【天赋/任务奖励】\n" + formatTalentText(lastTalent));
@@ -349,7 +353,7 @@
         .filter(Boolean);
       if (parts.length) return parts.join(" ");
     }
-    return cleanText(field?.value ?? field?.displayValue ?? field?.text ?? "");
+    return cleanText(field?.description ?? field?.value ?? field?.displayValue ?? field?.text ?? "");
   }
 
   function fieldText(field) {
@@ -421,7 +425,9 @@
   }
 
   function isSupport(item) {
-    return Boolean(item?.support) || item?.frameTypeId === "SupportGem";
+    if (Boolean(item?.support) || item?.frameTypeId === "SupportGem") return true;
+    const tabs = Array.isArray(item?.gemTabs) ? item.gemTabs : [];
+    return tabs.some((tab) => /辅助|輔助|Support/i.test(cleanText(tab?.name || "")));
   }
 
   function isLineageSupport(item) {
@@ -693,7 +699,7 @@
 
   function cleanQuestStatText(value) {
     const text = cleanModText(value);
-    const brokenFaceMatch = text.match(/^(\d+)\s*个?\s*毁面首领$/);
+    const brokenFaceMatch = text.match(/^(\d+)\s*(?:个?\s*毁面首领|Broken\s*Boss\s*Faces)$/i);
     if (brokenFaceMatch) return `击杀${brokenFaceMatch[1]}个boss`;
     return text;
   }
@@ -708,13 +714,14 @@
       ["工艺", item.craftedMods],
       ["符文/镶嵌", item.runeMods],
       ["特殊词缀", item.desecratedMods],
-      ["绑定", item.bondedMods],
+      ["羁绊", item.bondedMods],
       ["授予技能", item.grantedSkills],
     ];
     return groups.map(([label, mods]) => ({
       label,
       lines: (mods || []).map((mod) => {
         if (typeof mod === "string") return cleanModText(mod);
+        if (mod?.description) return cleanModText(mod.description);
         const name = cleanText(mod?.name || mod?.type || "");
         const value = fieldValueText(mod);
         return cleanModText([name, value].filter(Boolean).join(" "));
@@ -867,7 +874,27 @@
     return lines.join("\n");
   }
 
-  function normalizeBuildInfo(summaryPayload, role) {
+  function formatDurationHours(seconds) {
+    const value = Number(seconds);
+    if (!Number.isFinite(value) || value <= 0) return "";
+    return `${(value / 3600).toFixed(1)} 小时`;
+  }
+
+  function formatPercentValue(value) {
+    if (value == null || value === "") return "";
+    const text = cleanText(value);
+    if (!text) return "";
+    return text.endsWith("%") ? text : `${text}%`;
+  }
+
+  function formatNumberValue(value) {
+    if (value == null || value === "") return "";
+    const num = Number(value);
+    if (Number.isFinite(num)) return Math.round(num).toLocaleString();
+    return cleanText(value);
+  }
+
+  function normalizeBuildInfo(summaryPayload, role, evaluationPayload, playSummaryPayload) {
     const title = cleanText(summaryPayload?.summary_title || "");
     const timeBd = cleanText(summaryPayload?.time_bd || "");
     const roleTitle = [
@@ -875,17 +902,138 @@
       role?.level ? `Lv${role.level}` : "",
       cleanText(role?.class_name || role?.class),
     ].filter(Boolean).join(" ");
-    if (!title && !timeBd && !roleTitle) return null;
-    return { title, timeBd, roleTitle };
+    const accountName = cleanText(role?.account_name || "");
+    const phrase = cleanText(role?.phrase || "");
+    const playTime = formatDurationHours(role?.total_game_duration);
+    const evalParts = [];
+    if (evaluationPayload?.score != null && evaluationPayload.score !== "") evalParts.push(`总评 ${evaluationPayload.score}`);
+    if (evaluationPayload?.survival != null && evaluationPayload.survival !== "") evalParts.push(`生存 ${evaluationPayload.survival}`);
+    if (evaluationPayload?.clear != null && evaluationPayload.clear !== "") evalParts.push(`刷图 ${evaluationPayload.clear}`);
+    if (evaluationPayload?.beat != null && evaluationPayload.beat !== "") evalParts.push(`攻坚 ${evaluationPayload.beat}`);
+    if (evaluationPayload?.treasure != null && evaluationPayload.treasure !== "") evalParts.push(`打宝 ${evaluationPayload.treasure}`);
+    const evaluation = evalParts.join(" | ");
+    const bossProgress = playSummaryPayload?.total_boss_count
+      ? `Boss ${playSummaryPayload.killed_boss_count ?? 0}/${playSummaryPayload.total_boss_count}`
+      : "";
+    const levelProgress = playSummaryPayload?.total_level_count
+      ? `关卡 ${playSummaryPayload.finished_level_count ?? 0}/${playSummaryPayload.total_level_count}`
+      : "";
+    const progress = [phrase, bossProgress, levelProgress].filter(Boolean).join(" | ");
+    if (!title && !timeBd && !roleTitle && !evaluation && !progress && !accountName && !playTime) return null;
+    return { title, timeBd, roleTitle, accountName, playTime, evaluation, progress };
   }
 
   function formatBuildInfoText(info) {
     return [
       info.roleTitle ? `角色: ${info.roleTitle}` : "",
+      info.accountName ? `账号: ${info.accountName}` : "",
       info.title ? `BD标题: ${info.title}` : "",
+      info.evaluation ? `AI评分: ${info.evaluation}` : "",
+      info.progress ? `进度: ${info.progress}` : "",
+      info.playTime ? `游戏时长: ${info.playTime}` : "",
       info.timeBd ? `BD时间: ${info.timeBd}` : "",
       `链接: ${location.href}`,
     ].filter(Boolean).join("\n");
+  }
+
+  function normalizePanelAttr(attrPayload) {
+    if (!attrPayload || typeof attrPayload !== "object") return null;
+    const hasData = [
+      attrPayload.life,
+      attrPayload.mana,
+      attrPayload.strength,
+      attrPayload.dexterity,
+      attrPayload.intelligence,
+      attrPayload.fire_resistance,
+    ].some((value) => value != null && value !== "");
+    if (!hasData) return null;
+    return {
+      life: formatNumberValue(attrPayload.life),
+      mana: formatNumberValue(attrPayload.mana),
+      energyShield: formatNumberValue(attrPayload.energy_shield),
+      spirit: formatNumberValue(attrPayload.spirit),
+      strength: formatNumberValue(attrPayload.strength),
+      dexterity: formatNumberValue(attrPayload.dexterity),
+      intelligence: formatNumberValue(attrPayload.intelligence),
+      moveSpeed: formatPercentValue(attrPayload.movement_velocity),
+      armour: formatNumberValue(attrPayload.armour),
+      physDr: formatPercentValue(attrPayload.estimated_physical_damage_reduction),
+      evasion: formatNumberValue(attrPayload.evasion_rating),
+      evasionChance: formatPercentValue(attrPayload.estimated_evasion_chance),
+      blockChance: formatPercentValue(attrPayload.block_chance),
+      fireRes: formatPercentValue(attrPayload.fire_resistance),
+      coldRes: formatPercentValue(attrPayload.cold_resistance),
+      lightningRes: formatPercentValue(attrPayload.lightning_resistance),
+      chaosRes: formatPercentValue(attrPayload.chaos_resistance),
+      fireResNum: Number(attrPayload.fire_resistance),
+      coldResNum: Number(attrPayload.cold_resistance),
+      lightningResNum: Number(attrPayload.lightning_resistance),
+      chaosResNum: Number(attrPayload.chaos_resistance),
+      charges: [
+        attrPayload.maximum_power_charges != null ? `暴击球 ${attrPayload.maximum_power_charges}` : "",
+        attrPayload.maximum_frenzy_charges != null ? `狂怒球 ${attrPayload.maximum_frenzy_charges}` : "",
+        attrPayload.maximum_endurance_charges != null ? `耐力球 ${attrPayload.maximum_endurance_charges}` : "",
+      ].filter(Boolean).join(" / "),
+    };
+  }
+
+  function formatPanelAttrText(attr) {
+    const lines = [];
+    const pools = [
+      attr.life ? `生命 ${attr.life}` : "",
+      attr.energyShield ? `护盾 ${attr.energyShield}` : "",
+      attr.mana ? `魔力 ${attr.mana}` : "",
+      attr.spirit ? `精魂 ${attr.spirit}` : "",
+    ].filter(Boolean);
+    if (pools.length) lines.push(`资源: ${pools.join(" | ")}`);
+    const stats = [
+      attr.strength ? `力量 ${attr.strength}` : "",
+      attr.dexterity ? `敏捷 ${attr.dexterity}` : "",
+      attr.intelligence ? `智慧 ${attr.intelligence}` : "",
+      attr.moveSpeed ? `移速 ${attr.moveSpeed}` : "",
+    ].filter(Boolean);
+    if (stats.length) lines.push(`属性: ${stats.join(" | ")}`);
+    const defenses = [
+      attr.armour ? `护甲 ${attr.armour}${attr.physDr ? `(${attr.physDr})` : ""}` : "",
+      attr.evasion ? `闪避 ${attr.evasion}${attr.evasionChance ? `(${attr.evasionChance})` : ""}` : "",
+      attr.blockChance ? `格挡 ${attr.blockChance}` : "",
+    ].filter(Boolean);
+    if (defenses.length) lines.push(`防御: ${defenses.join(" | ")}`);
+    const resists = [
+      attr.fireRes ? `火抗 ${attr.fireRes}` : "",
+      attr.coldRes ? `冰抗 ${attr.coldRes}` : "",
+      attr.lightningRes ? `电抗 ${attr.lightningRes}` : "",
+      attr.chaosRes ? `混沌抗 ${attr.chaosRes}` : "",
+    ].filter(Boolean);
+    if (resists.length) lines.push(`抗性: ${resists.join(" | ")}`);
+    if (attr.charges) lines.push(`球上限: ${attr.charges}`);
+    return lines.join("\n");
+  }
+
+  function normalizeSkillsDps(dpsPayload) {
+    const raw = dpsPayload?.skills_dps;
+    const rows = [];
+    if (Array.isArray(raw)) {
+      for (const item of raw) {
+        if (!item || typeof item !== "object") continue;
+        const name = cleanText(item.skill_name || item.display_name || item.name || item.skill_id || item.id || "");
+        const dps = Number(item.dps ?? item.value ?? item.damage ?? 0);
+        if (!name || !Number.isFinite(dps) || dps <= 0) continue;
+        rows.push({ name, dps, dpsText: Math.round(dps).toLocaleString() });
+      }
+    } else if (raw && typeof raw === "object") {
+      for (const [key, value] of Object.entries(raw)) {
+        const dps = typeof value === "object" && value !== null ? Number(value.dps ?? value.value ?? 0) : Number(value);
+        const name = cleanText((typeof value === "object" && value !== null ? (value.skill_name || value.name) : "") || key);
+        if (!name || !Number.isFinite(dps) || dps <= 0) continue;
+        rows.push({ name, dps, dpsText: Math.round(dps).toLocaleString() });
+      }
+    }
+    return rows.sort((a, b) => b.dps - a.dps);
+  }
+
+  function formatSkillsDpsText(rows) {
+    return rows.map((row, index) => `${index + 1}. ${localizedName(row.name)}: ${row.dpsText}`).join("\n");
   }
 
   function normalizeTalent(talentPayload, profilePayload) {
@@ -897,14 +1045,20 @@
     const questStats = Array.isArray(tree.quest_stats) ? tree.quest_stats.map(cleanQuestStatText).filter(Boolean) : [];
     const jewelData = tree.jewel_data && typeof tree.jewel_data === "object" ? Object.keys(tree.jewel_data) : [];
     const assigned = Number(profilePayload?.assigned_talent_count || 0) || hashes.length || 0;
-    const total = Number(profilePayload?.total_talent_count || 0) || "";
+    const total = Number(profilePayload?.total_talent_count || 0) || 0;
+    const unspent = total > assigned ? total - assigned : 0;
     if (!assigned && !total && !questStats.length && !set1.length && !set2.length && !jewelData.length) return null;
-    return { assigned, total, set1Count: set1.length, set2Count: set2.length, jewelSocketCount: jewelData.length, questStats };
+    return { assigned, total, unspent, set1Count: set1.length, set2Count: set2.length, jewelSocketCount: jewelData.length, questStats };
   }
 
   function formatTalentText(talent) {
     const lines = [];
-    if (talent.assigned) lines.push(`天赋点: ${talent.assigned}`);
+    if (talent.assigned || talent.total) {
+      const pointText = talent.total
+        ? `${talent.assigned} / ${talent.total}${talent.unspent ? ` (未分配 ${talent.unspent})` : ""}`
+        : `${talent.assigned}`;
+      lines.push(`天赋点: ${pointText}`);
+    }
     lines.push(`武器1: ${talent.set1Count || 0}`);
     lines.push(`武器2: ${talent.set2Count || 0}`);
     if (talent.jewelSocketCount) lines.push(`天赋珠宝槽: ${talent.jewelSocketCount}`);
@@ -1819,7 +1973,11 @@
     section.className = "codex-item-section";
     const rows = [
       ["角色", lastBuildInfo.roleTitle],
+      ["账号", lastBuildInfo.accountName],
       ["BD标题", lastBuildInfo.title],
+      ["AI评分", lastBuildInfo.evaluation],
+      ["进度", lastBuildInfo.progress],
+      ["游戏时长", lastBuildInfo.playTime],
       ["BD时间", lastBuildInfo.timeBd],
     ].filter(([, value]) => value);
     section.innerHTML = `
@@ -1838,12 +1996,95 @@
     body.appendChild(section);
   }
 
+  function renderPanelAttrSection(body) {
+    if (!lastPanelAttr) return;
+    const attr = lastPanelAttr;
+    const section = document.createElement("section");
+    section.className = "codex-item-section";
+    const resWarning = (num) => (Number.isFinite(num) && num < 75 ? ' style="color:#e57373;font-weight:700;"' : "");
+    const resHtml = [
+      attr.fireRes ? `<span${resWarning(attr.fireResNum)}>火抗 ${escapeHtml(attr.fireRes)}</span>` : "",
+      attr.coldRes ? `<span${resWarning(attr.coldResNum)}>冰抗 ${escapeHtml(attr.coldRes)}</span>` : "",
+      attr.lightningRes ? `<span${resWarning(attr.lightningResNum)}>电抗 ${escapeHtml(attr.lightningRes)}</span>` : "",
+      attr.chaosRes ? `<span>混沌抗 ${escapeHtml(attr.chaosRes)}</span>` : "",
+    ].filter(Boolean).join(" | ");
+    const rows = [
+      ["资源", escapeHtml([
+        attr.life ? `生命 ${attr.life}` : "",
+        attr.energyShield ? `护盾 ${attr.energyShield}` : "",
+        attr.mana ? `魔力 ${attr.mana}` : "",
+        attr.spirit ? `精魂 ${attr.spirit}` : "",
+      ].filter(Boolean).join(" | "))],
+      ["基础属性", escapeHtml([
+        attr.strength ? `力量 ${attr.strength}` : "",
+        attr.dexterity ? `敏捷 ${attr.dexterity}` : "",
+        attr.intelligence ? `智慧 ${attr.intelligence}` : "",
+        attr.moveSpeed ? `移速 ${attr.moveSpeed}` : "",
+      ].filter(Boolean).join(" | "))],
+      ["防御", escapeHtml([
+        attr.armour ? `护甲 ${attr.armour}${attr.physDr ? ` (${attr.physDr})` : ""}` : "",
+        attr.evasion ? `闪避 ${attr.evasion}${attr.evasionChance ? ` (${attr.evasionChance})` : ""}` : "",
+        attr.blockChance ? `格挡 ${attr.blockChance}` : "",
+      ].filter(Boolean).join(" | "))],
+      ["抗性", resHtml],
+      ["球上限", escapeHtml(attr.charges || "")],
+    ].filter(([, value]) => value);
+    if (!rows.length) return;
+    section.innerHTML = `
+      ${sectionTitleHtml("角色面板", `${rows.length} 项`, "panelAttr")}
+      <table class="codex-item-table">
+        <tbody>
+          ${rows.map(([label, html]) => `
+            <tr>
+              <th class="codex-item-slot">${escapeHtml(label)}</th>
+              <td>${html}</td>
+            </tr>
+          `).join("")}
+        </tbody>
+      </table>
+    `;
+    applySectionCollapsed(section, "panelAttr");
+    body.appendChild(section);
+  }
+
+  function renderSkillsDpsSection(body) {
+    if (!lastSkillsDps.length) return;
+    const section = document.createElement("section");
+    section.className = "codex-item-section";
+    section.innerHTML = `
+      ${sectionTitleHtml("技能DPS", `${lastSkillsDps.length} 项`, "skillsDps")}
+      <table class="codex-item-table">
+        <thead>
+          <tr>
+            <th class="codex-item-index">#</th>
+            <th>技能</th>
+            <th style="width:160px;">DPS</th>
+          </tr>
+        </thead>
+        <tbody>
+          ${lastSkillsDps.map((row, index) => `
+            <tr>
+              <td class="codex-item-index">${index + 1}</td>
+              <td>${escapeHtml(localizedName(row.name))}</td>
+              <td>${escapeHtml(row.dpsText)}</td>
+            </tr>
+          `).join("")}
+        </tbody>
+      </table>
+    `;
+    applySectionCollapsed(section, "skillsDps");
+    body.appendChild(section);
+  }
+
   function renderTalentSection(body) {
     if (!lastTalent) return;
     const section = document.createElement("section");
     section.className = "codex-item-section";
+    const pointSummary = lastTalent.total
+      ? `天赋点 ${lastTalent.assigned}/${lastTalent.total}${lastTalent.unspent ? ` (未分配 ${lastTalent.unspent})` : ""}`
+      : (lastTalent.assigned ? `天赋点 ${lastTalent.assigned}` : "");
     const summary = [
-      lastTalent.assigned ? `天赋点 ${lastTalent.assigned}` : "",
+      pointSummary,
       `武器1 ${lastTalent.set1Count || 0}`,
       `武器2 ${lastTalent.set2Count || 0}`,
       lastTalent.jewelSocketCount ? `天赋珠宝槽 ${lastTalent.jewelSocketCount}` : "",
@@ -1897,6 +2138,8 @@
     body.innerHTML = "";
     const rowsToRender = visibleRows(lastRows);
     renderBuildInfoSection(body);
+    renderPanelAttrSection(body);
+    renderSkillsDpsSection(body);
     renderItemSection(body, "装备/药剂/护符", lastEquipment, false, "equipment");
     renderItemSection(body, "珠宝", lastJewels, true, "jewels");
     renderTalentSection(body);
@@ -2022,6 +2265,8 @@
       lastJewels = [];
       lastTalent = null;
       lastBuildInfo = null;
+      lastPanelAttr = null;
+      lastSkillsDps = [];
     } else {
       lastText = result?.text || "";
       lastRows = result?.rows || [];
@@ -2029,6 +2274,8 @@
       lastJewels = result?.jewels || [];
       lastTalent = result?.talent || null;
       lastBuildInfo = result?.buildInfo || null;
+      lastPanelAttr = result?.panelAttr || null;
+      lastSkillsDps = result?.skillsDps || [];
     }
 
     let panel = document.getElementById(PANEL_ID);
@@ -2089,13 +2336,28 @@
       const roleInfo = await postJson("GetRoleInfo", roleBody(shareCode));
       const role = roleInfo?.role || {};
       const body = roleBody(shareCode, role);
-      const [skillsResult, equipmentsResult, jewelsResult, talentResult, profileResult, summaryResult] = await Promise.allSettled([
+      const [
+        skillsResult,
+        equipmentsResult,
+        jewelsResult,
+        talentResult,
+        profileResult,
+        summaryResult,
+        panelAttrResult,
+        evaluationResult,
+        playSummaryResult,
+        skillsDpsResult,
+      ] = await Promise.allSettled([
         postJson("GetSkills", body),
         postJson("GetEquipments", body),
         postJson("GetJewels", body),
         postJson("GetTalentTree", body),
         postJson("GetRoleProfile", body),
         postJson("GetRoleSummary", body),
+        postJson("GetPanelAttr", body),
+        postJson("GetDimensionEvaluation", body),
+        postJson("GetRolePlaySummary", body),
+        postJson("GetSkillsDps", body),
       ]);
       if (skillsResult.status !== "fulfilled") throw skillsResult.reason;
       const formatted = formatSkills(skillsResult.value, role);
@@ -2105,7 +2367,14 @@
         talentResult.status === "fulfilled" ? talentResult.value : null,
         profileResult.status === "fulfilled" ? profileResult.value : null
       );
-      formatted.buildInfo = normalizeBuildInfo(summaryResult.status === "fulfilled" ? summaryResult.value : null, role);
+      formatted.buildInfo = normalizeBuildInfo(
+        summaryResult.status === "fulfilled" ? summaryResult.value : null,
+        role,
+        evaluationResult.status === "fulfilled" ? evaluationResult.value : null,
+        playSummaryResult.status === "fulfilled" ? playSummaryResult.value : null
+      );
+      formatted.panelAttr = panelAttrResult.status === "fulfilled" ? normalizePanelAttr(panelAttrResult.value) : null;
+      formatted.skillsDps = skillsDpsResult.status === "fulfilled" ? normalizeSkillsDps(skillsDpsResult.value) : [];
       renderPanel(formatted, "BD数据已更新");
     } catch (error) {
       const fallback = domFallbackText();
