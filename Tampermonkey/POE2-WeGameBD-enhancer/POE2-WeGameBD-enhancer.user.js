@@ -1,8 +1,8 @@
 // ==UserScript==
 // @name         POE2 WeGameBD增强
 // @namespace    local.codex.wegame.poe2
-// @version      1.1.14
-// @updated      2026-12-14 07:16:00
+// @version      1.1.15
+// @updated      2026-12-14 07:25:00
 // @description  在 WeGame 流放之路2 BD 分享页底部展示可复制的文字版 BD 信息（面板/评分/装备/珠宝/天赋/技能与DPS）
 // @author       维克牛
 // @license      MIT
@@ -23,9 +23,10 @@
   "use strict";
 
   const API_BASE = "https://www.wegame.com.cn/api/v1/wegame.pallas.poe2.Profile";
+  const BASE_INFO_API = "https://www.wegame.com.cn/api/v1/wegame.pallas.poe2.Poe2BaseInfo/BtGetBase";
   const PANEL_ID = "codex-poe2-skill-text-panel";
   const STYLE_ID = "codex-poe2-skill-text-style";
-  const SCRIPT_UPDATED_AT = "2026-12-14 07:16:00";
+  const SCRIPT_UPDATED_AT = "2026-12-14 07:25:00";
   const COLLAPSE_STORAGE_KEY = "codex-poe2-wegamebd-collapse-v1";
   const NAME_LANGS = ["cn", "tw", "us"];
   const NAME_LANG_LABELS = { cn: "简体", tw: "繁体", us: "EN" };
@@ -331,6 +332,39 @@
       throw new Error(`${endpoint} HTTP ${response.status}`);
     }
     return response.json();
+  }
+
+  async function fetchActiveSkillNameMap(skillIds) {
+    const uniqueIds = [...new Set((skillIds || []).map(cleanText).filter(Boolean))];
+    if (!uniqueIds.length) return new Map();
+    const idList = uniqueIds.map((id) => (id.startsWith("ActiveSkills.") ? id : `ActiveSkills.${id}`));
+    try {
+      const response = await fetch(BASE_INFO_API, {
+        method: "POST",
+        credentials: "include",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          from_src: "poe2-helper",
+          id_list: idList,
+        }),
+      });
+      if (!response.ok) return new Map();
+      const data = await response.json();
+      const map = new Map();
+      for (const item of data?.base_list || []) {
+        const rawId = cleanText(item?.id || "");
+        const name = cleanText(item?.name || "");
+        if (!rawId || !name) continue;
+        map.set(rawId, name);
+        map.set(rawId.replace(/^ActiveSkills\./, ""), name);
+      }
+      return map;
+    } catch (error) {
+      console.warn("WeGame 技能基础名称查询失败", error);
+      return new Map();
+    }
   }
 
   function propValue(item, names) {
@@ -1010,23 +1044,59 @@
     return lines.join("\n");
   }
 
-  function normalizeSkillsDps(dpsPayload) {
+  function formatDpsDisplay(actualDps) {
+    const rounded = Math.round(actualDps);
+    const exact = rounded.toLocaleString();
+    if (actualDps >= 1000) {
+      return `${exact} (${(actualDps / 1000).toFixed(1)}K)`;
+    }
+    return exact;
+  }
+
+  function extractSkillDpsIds(dpsPayload) {
     const raw = dpsPayload?.skills_dps;
-    const rows = [];
+    const ids = [];
     if (Array.isArray(raw)) {
       for (const item of raw) {
-        if (!item || typeof item !== "object") continue;
-        const name = cleanText(item.skill_name || item.display_name || item.name || item.skill_id || item.id || "");
-        const dps = Number(item.dps ?? item.value ?? item.damage ?? 0);
-        if (!name || !Number.isFinite(dps) || dps <= 0) continue;
-        rows.push({ name, dps, dpsText: Math.round(dps).toLocaleString() });
+        const id = cleanText(item?.id || item?.skill_id || "");
+        const dps = Number(item?.dps ?? item?.value ?? item?.damage ?? 0);
+        if (id && Number.isFinite(dps) && dps > 0) ids.push(id);
       }
     } else if (raw && typeof raw === "object") {
       for (const [key, value] of Object.entries(raw)) {
         const dps = typeof value === "object" && value !== null ? Number(value.dps ?? value.value ?? 0) : Number(value);
-        const name = cleanText((typeof value === "object" && value !== null ? (value.skill_name || value.name) : "") || key);
-        if (!name || !Number.isFinite(dps) || dps <= 0) continue;
-        rows.push({ name, dps, dpsText: Math.round(dps).toLocaleString() });
+        if (key && Number.isFinite(dps) && dps > 0) ids.push(cleanText(key));
+      }
+    }
+    return [...new Set(ids)];
+  }
+
+  function normalizeSkillsDps(dpsPayload, skillNameMap = null) {
+    const raw = dpsPayload?.skills_dps;
+    const rows = [];
+    const resolveName = (rawId, fallbackName = "") => {
+      const id = cleanText(rawId);
+      const mapped = skillNameMap?.get(id) || skillNameMap?.get(id.replace(/^ActiveSkills\./, "")) || "";
+      return cleanText(mapped || fallbackName || id);
+    };
+    if (Array.isArray(raw)) {
+      for (const item of raw) {
+        if (!item || typeof item !== "object") continue;
+        const rawId = cleanText(item.id || item.skill_id || "");
+        const name = resolveName(rawId, item.skill_name || item.display_name || item.name || "");
+        const rawDps = Number(item.dps ?? item.value ?? item.damage ?? 0);
+        if (!name || !Number.isFinite(rawDps) || rawDps <= 0) continue;
+        const dps = rawDps / 100;
+        rows.push({ id: rawId, name, dps, dpsText: formatDpsDisplay(dps) });
+      }
+    } else if (raw && typeof raw === "object") {
+      for (const [key, value] of Object.entries(raw)) {
+        const rawDps = typeof value === "object" && value !== null ? Number(value.dps ?? value.value ?? 0) : Number(value);
+        const fallbackName = typeof value === "object" && value !== null ? (value.skill_name || value.name || "") : "";
+        const name = resolveName(key, fallbackName);
+        if (!name || !Number.isFinite(rawDps) || rawDps <= 0) continue;
+        const dps = rawDps / 100;
+        rows.push({ id: cleanText(key), name, dps, dpsText: formatDpsDisplay(dps) });
       }
     }
     return rows.sort((a, b) => b.dps - a.dps);
@@ -2374,7 +2444,13 @@
         playSummaryResult.status === "fulfilled" ? playSummaryResult.value : null
       );
       formatted.panelAttr = panelAttrResult.status === "fulfilled" ? normalizePanelAttr(panelAttrResult.value) : null;
-      formatted.skillsDps = skillsDpsResult.status === "fulfilled" ? normalizeSkillsDps(skillsDpsResult.value) : [];
+      if (skillsDpsResult.status === "fulfilled") {
+        const dpsSkillIds = extractSkillDpsIds(skillsDpsResult.value);
+        const skillNameMap = await fetchActiveSkillNameMap(dpsSkillIds);
+        formatted.skillsDps = normalizeSkillsDps(skillsDpsResult.value, skillNameMap);
+      } else {
+        formatted.skillsDps = [];
+      }
       renderPanel(formatted, "BD数据已更新");
     } catch (error) {
       const fallback = domFallbackText();
