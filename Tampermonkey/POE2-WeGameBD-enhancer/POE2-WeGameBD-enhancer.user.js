@@ -1,8 +1,8 @@
 // ==UserScript==
 // @name         POE2 WeGameBD增强
 // @namespace    local.codex.wegame.poe2
-// @version      1.1.16
-// @updated      2026-12-14 07:39:00
+// @version      1.1.17
+// @updated      2026-12-14 08:06:00
 // @description  在 WeGame 流放之路2 BD 分享页底部展示可复制的文字版 BD 信息（面板/评分/装备/珠宝/天赋/技能与DPS）
 // @author       维克牛
 // @license      MIT
@@ -26,7 +26,7 @@
   const BASE_INFO_API = "https://www.wegame.com.cn/api/v1/wegame.pallas.poe2.Poe2BaseInfo/BtGetBase";
   const PANEL_ID = "codex-poe2-skill-text-panel";
   const STYLE_ID = "codex-poe2-skill-text-style";
-  const SCRIPT_UPDATED_AT = "2026-12-14 07:39:00";
+  const SCRIPT_UPDATED_AT = "2026-12-14 08:06:00";
   const COLLAPSE_STORAGE_KEY = "codex-poe2-wegamebd-collapse-v1";
   const NAME_LANGS = ["cn", "tw", "us"];
   const NAME_LANG_LABELS = { cn: "简体", tw: "繁体", us: "EN" };
@@ -691,8 +691,10 @@
       Ring3: "戒指3",
       Weapon: "武器",
       Weapon2: "武器2",
+      Weapon3: "武器3",
       Offhand: "副手",
       Offhand2: "副手2",
+      Offhand3: "副手3",
       LifeFlask: "生命药剂",
       ManaFlask: "魔力药剂",
       Flask: "药剂",
@@ -773,6 +775,8 @@
       Offhand: 11,
       Weapon2: 20,
       Offhand2: 21,
+      Weapon3: 25,
+      Offhand3: 26,
       Helm: 30,
       BodyArmour: 40,
       Gloves: 50,
