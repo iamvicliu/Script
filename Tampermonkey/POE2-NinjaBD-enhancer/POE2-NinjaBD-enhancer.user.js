@@ -1,9 +1,9 @@
 // ==UserScript==
 // @name         POE2 NinjaBD增强
 // @namespace    local.codex.ninja.poe2
-// @version      1.1.12
-// @updated      2026-11-29 12:00:00
-// @description  在 poe.ninja POE2 BD 页面底部展示可复制的技能表格，并支持技能名称语言切换
+// @version      1.1.13
+// @updated      2026-12-14 14:45:00
+// @description  在 poe.ninja POE2 BD 页面底部展示可复制的技能与装备表格，并支持多语言切换（适配 1.0 受保护接口与三武器组）
 // @author       维克牛
 // @license      MIT
 // @homepageURL  https://github.com/iamvicliu/Script/tree/main/Tampermonkey/POE2-NinjaBD-enhancer
@@ -12,7 +12,8 @@
 // @match        *://*/poe2/builds/*
 // @match        *://*/poe2/profile/*/*/character/*
 // @match        *://*/poe2/pob/*
-// @run-at       document-idle
+// @run-at       document-start
+// @grant        unsafeWindow
 // @grant        GM_setClipboard
 // @grant        GM_getValue
 // @grant        GM_setValue
@@ -28,7 +29,7 @@
 (function () {
   "use strict";
 
-  const SCRIPT_VERSION = "1.1.12";
+  const SCRIPT_VERSION = "1.1.13";
   const INSTANCE_KEY = "__POE2_NINJABD_ENHANCER_ACTIVE__";
   const PANEL_ID = "codex-poe2-ninja-skill-panel";
   const existingInstance = window[INSTANCE_KEY];
@@ -40,7 +41,10 @@
 
   const API_ROOT = "https://poe.ninja/poe2/api/profile/characters";
   const STYLE_ID = "codex-poe2-ninja-skill-style";
-  const SCRIPT_UPDATED_AT = "2026-11-29 12:00:00";
+  const SCRIPT_UPDATED_AT = "2026-12-14 14:45:00";
+  const CAPTURED_MODELS = new Map();
+  let lastCapturedModel = null;
+  let fetchHookInstalled = false;
   const DEFAULT_HOSTS = ["poe.ninja", "www.poe.ninja", "poe.show", "www.poe.show", "ninja.710421059.xyz"];
   const MIRROR_HOSTS_KEY = "codex_poe2_ninja_mirror_hosts";
   const NAME_MAP_CACHE_KEY = "codex_poe2_ninja_name_maps_v1";
@@ -572,6 +576,14 @@
       "Weapon 2": "Offhand",
       "Weapon 1 Swap": "Weapon2",
       "Weapon 2 Swap": "Offhand2",
+      "Weapon 1 Set 2": "Weapon2",
+      "Weapon 2 Set 2": "Offhand2",
+      "Weapon 1 Set 3": "Weapon3",
+      "Weapon 2 Set 3": "Offhand3",
+      "Weapon 1 Swap 2": "Weapon3",
+      "Weapon 2 Swap 2": "Offhand3",
+      "Weapon 3": "Weapon3",
+      "Offhand 3": "Offhand3",
       "Body Armour": "BodyArmour",
       Helmet: "Helm",
       Gloves: "Gloves",
@@ -661,6 +673,7 @@
       else if (/^\{crafted\}/i.test(line)) addMod("工艺", line);
       else if (/^\{fractured\}/i.test(line)) addMod("破裂", line);
       else if (/^\{rune\}/i.test(line)) addMod("符文/镶嵌", line);
+      else if (/^\{bonded\}/i.test(line)) addMod("羁绊", line);
       else addMod("装备词缀", line);
     }
     for (const [label, groupLines] of modBuckets.entries()) mods.push({ label, lines: groupLines });
@@ -693,6 +706,7 @@
             fracturedMods: [],
             runeMods: [],
             desecratedMods: [],
+            bondedMods: [],
             socketedItems: parsed.socketed.map((name) => ({ name })),
             corrupted: parsed.corrupted,
             ilvl: parsed.ilvl,
@@ -707,6 +721,7 @@
             "工艺": "craftedMods",
             "符文/镶嵌": "runeMods",
             "特殊词缀": "desecratedMods",
+            "羁绊": "bondedMods",
           }[group.label] || "explicitMods";
           entry.itemData[target] = group.lines;
         }
@@ -757,6 +772,7 @@
       bonusPassives: 0,
       set1Count: 0,
       set2Count: 0,
+      set3Count: 0,
       questStats: sockets.length ? [`已插入天赋珠宝 ${sockets.length} 个`] : [],
       keystones: [],
     };
@@ -780,8 +796,99 @@
     return data?.type === "found" ? data.charModel : (data?.charModel || data);
   }
 
+  function routeKey(account, character) {
+    return `${decodePart(account).toLowerCase()}::${decodePart(character).toLowerCase()}`;
+  }
+
+  function recordCapturedCharacter(url, data) {
+    const char = modelChar(data);
+    if (!char || (!Array.isArray(char.skills) && !Array.isArray(char.items))) return;
+    lastCapturedModel = { data, url, capturedAt: Date.now() };
+    try {
+      const parsed = new URL(url, location.href);
+      const account = parsed.searchParams.get("account") || char.account || "";
+      const name = parsed.searchParams.get("name") || char.name || "";
+      if (account && name) {
+        CAPTURED_MODELS.set(routeKey(account, name), lastCapturedModel);
+      }
+      if (name) {
+        CAPTURED_MODELS.set(`::${decodePart(name).toLowerCase()}`, lastCapturedModel);
+      }
+    } catch (_) {}
+  }
+
+  function installFetchInterceptor() {
+    if (fetchHookInstalled) return;
+    fetchHookInstalled = true;
+    const targetWin = typeof unsafeWindow !== "undefined" ? unsafeWindow : window;
+    if (!targetWin || typeof targetWin.fetch !== "function") return;
+    const origFetch = targetWin.fetch.bind(targetWin);
+    targetWin.fetch = function (...args) {
+      const reqUrl = typeof args[0] === "string" ? args[0] : (args[0]?.url || "");
+      const promise = origFetch(...args);
+      if (/\/api\/protected\/characters\/poe2\/|\/poe2\/api\/profile\/characters\//i.test(reqUrl)) {
+        promise.then((response) => {
+          if (!response || !response.ok) return;
+          response.clone().json().then((json) => {
+            recordCapturedCharacter(reqUrl, json);
+          }).catch(() => {});
+        }).catch(() => {});
+      }
+      return promise;
+    };
+  }
+
+  function getCapturedModel(route) {
+    if (!route) return null;
+    const exact = CAPTURED_MODELS.get(routeKey(route.account, route.character));
+    if (exact) return exact.data;
+    const byName = CAPTURED_MODELS.get(`::${decodePart(route.character).toLowerCase()}`);
+    if (byName) return byName.data;
+    if (lastCapturedModel && Date.now() - lastCapturedModel.capturedAt < 15000) {
+      const char = modelChar(lastCapturedModel.data);
+      if (char && decodePart(char.name || "").toLowerCase() === decodePart(route.character).toLowerCase()) {
+        return lastCapturedModel.data;
+      }
+    }
+    return null;
+  }
+
+  async function waitForCapturedModel(route, timeoutMs = 4500) {
+    const existing = getCapturedModel(route);
+    if (existing) return existing;
+    const startedAt = Date.now();
+    while (Date.now() - startedAt < timeoutMs) {
+      await sleep(150);
+      const hit = getCapturedModel(route);
+      if (hit) return hit;
+    }
+    return null;
+  }
+
+  function readPagePobInput() {
+    const input = document.querySelector('input[aria-label="Import code for Path of Building"]');
+    return cleanText(input?.value || "");
+  }
+
+  async function waitForPagePobInput(timeoutMs = 5000) {
+    const existing = readPagePobInput();
+    if (existing) return existing;
+    const startedAt = Date.now();
+    while (Date.now() - startedAt < timeoutMs) {
+      await sleep(200);
+      const val = readPagePobInput();
+      if (val) return val;
+    }
+    return "";
+  }
+
   async function fetchLatestModel(route) {
-    const candidates = [...Array.from({ length: 20 }, (_, index) => index + 1), 0];
+    const captured = await waitForCapturedModel(route, 4000);
+    if (captured) {
+      currentModel = { data: captured, version: "protected-hook" };
+      return captured;
+    }
+    const candidates = [1, 2, 3, 0];
     let bestData = null;
     let bestVersion = null;
     let bestUpdated = "";
@@ -1204,8 +1311,10 @@
       Ring3: "戒指3",
       Weapon: "武器",
       Weapon2: "武器2",
+      Weapon3: "武器3",
       Offhand: "副手",
       Offhand2: "副手2",
+      Offhand3: "副手3",
       LifeFlask: "生命药剂",
       ManaFlask: "魔力药剂",
       Flask: "药剂",
@@ -1238,11 +1347,11 @@
       ["工艺", item.craftedMods],
       ["符文/镶嵌", item.runeMods],
       ["特殊词缀", item.desecratedMods],
-      ["绑定", item.bondedMods],
+      ["羁绊", item.bondedMods],
     ];
     return groups.map(([label, mods]) => ({
       label,
-      lines: (mods || []).map(cleanText).filter(Boolean),
+      lines: (mods || []).map((mod) => (typeof mod === "string" ? cleanText(mod) : cleanText(mod?.description || fieldText(mod)))).filter(Boolean),
     })).filter((group) => group.lines.length);
   }
 
@@ -1256,6 +1365,8 @@
       Offhand: 11,
       Weapon2: 20,
       Offhand2: 21,
+      Weapon3: 25,
+      Offhand3: 26,
       Helm: 30,
       BodyArmour: 40,
       Gloves: 50,
@@ -1383,15 +1494,16 @@
     const passives = Array.isArray(char?.passiveSelection) ? char.passiveSelection : [];
     const set1 = Array.isArray(char?.passiveSelectionSet1) ? char.passiveSelectionSet1 : [];
     const set2 = Array.isArray(char?.passiveSelectionSet2) ? char.passiveSelectionSet2 : [];
+    const set3 = Array.isArray(char?.passiveSelectionSet3) ? char.passiveSelectionSet3 : [];
     const questStats = Array.isArray(char?.questStats) ? char.questStats.map(cleanText).filter(Boolean) : [];
-    const keystones = Array.isArray(char?.keystones) ? char.keystones.map(cleanText).filter(Boolean) : [];
+    const keystones = Array.isArray(char?.keystones) ? char.keystones.map((item) => cleanText(typeof item === "string" ? item : item?.name)).filter(Boolean) : [];
     const treeName = cleanText(char?.passiveTreeName || "");
     const total = Number(passiveCounts.passives || 0) || passives.length || 0;
     const ascendancy = Number(passiveCounts.ascendancy || 0) || 0;
     const anoints = Number(passiveCounts.anoints || 0) || 0;
     const bonusPassives = Number(passiveCounts.bonusPassives || 0) || 0;
-    if (!total && !ascendancy && !set1.length && !set2.length && !questStats.length && !keystones.length && !treeName) return null;
-    return { total, ascendancy, anoints, bonusPassives, set1Count: set1.length, set2Count: set2.length, questStats, keystones, treeName };
+    if (!total && !ascendancy && !set1.length && !set2.length && !set3.length && !questStats.length && !keystones.length && !treeName) return null;
+    return { total, ascendancy, anoints, bonusPassives, set1Count: set1.length, set2Count: set2.length, set3Count: set3.length, questStats, keystones, treeName };
   }
 
   function formatTalentText(talent) {
@@ -1403,6 +1515,7 @@
     if (talent.bonusPassives) lines.push(`额外天赋: ${talent.bonusPassives}`);
     lines.push(`武器1: ${talent.set1Count || 0}`);
     lines.push(`武器2: ${talent.set2Count || 0}`);
+    if (talent.set3Count) lines.push(`武器3: ${talent.set3Count}`);
     if (talent.keystones?.length) {
       lines.push("关键天赋:");
       talent.keystones.forEach((name, index) => lines.push(`  ${index + 1}. ${localizedName(name)}`));
@@ -1455,7 +1568,11 @@
       .replace(/\bBelt\b/g, "腰带")
       .replace(/\bAmulet\b/g, "项链")
       .replace(/\bWand\b/g, "法杖")
+      .replace(/\bTower Shield\b/g, "塔盾")
       .replace(/\bShield\b/g, "盾")
+      .replace(/\bTalisman\b/g, "魔符")
+      .replace(/\bDagger\b/g, "匕首")
+      .replace(/\bMaul\b/g, "巨锤")
       .replace(/\bHelmet\b/g, "头盔")
       .replace(/\bBody Armour\b/g, "胸甲")
       .replace(/\bBody Armor\b/g, "胸甲")
@@ -1514,7 +1631,13 @@
       .replace(/^(\d+)% less maximum Life$/g, "最大生命更少 $1%")
       .replace(/^Gain (\d+)% of Damage as Extra Damage of all Elements$/g, "获得伤害的 $1% 作为所有元素的额外伤害")
       .replace(/^(\d+)% chance for Spell Skills to fire (\d+) additional Projectiles$/g, "法术技能有 $1% 几率额外发射 $2 个投射物")
-      .replace(/^Bonded: (.+)$/g, "绑定：$1")
+      .replace(/^Bonded: (.+)$/g, "羁绊：$1")
+      .replace(/^(\+?\d+)% of Armour also applies to Elemental Damage$/g, "$1% 护甲同时作用于元素伤害")
+      .replace(/^(\+?\d+) to Level of all Attack Skills$/g, "$1 所有攻击技能等级")
+      .replace(/^(\+?\d+) to Level of all Melee Skills$/g, "$1 所有近战技能等级")
+      .replace(/^(\d+)% reduced Attribute Requirements$/g, "属性需求降低 $1%")
+      .replace(/^(\d+)% increased Stun Buildup$/g, "晕眩积蓄提高 $1%")
+      .replace(/^You take (\d+)% of damage from Blocked Hits$/g, "你承受被格挡击中 $1% 的伤害")
       .replace(/^Recover (\d+) Runic Ward when you Block$/g, "格挡时回复 $1 点符文护盾")
       .replace(/^(\d+) Life gained when you Block$/g, "格挡时获得 $1 点生命")
       .replace(/^(\d+) Mana gained when you Block$/g, "格挡时获得 $1 点魔力")
@@ -1672,7 +1795,11 @@
       .replace(/\bDex\b/g, "敏捷")
       .replace(/\bInt\b/g, "智慧")
       .replace(/\bWand\b/g, "法杖")
+      .replace(/\bTower Shield\b/g, "塔盾")
       .replace(/\bShield\b/g, "盾")
+      .replace(/\bTalisman\b/g, "魔符")
+      .replace(/\bDagger\b/g, "匕首")
+      .replace(/\bMaul\b/g, "巨锤")
       .replace(/\bHelmet\b/g, "头盔")
       .replace(/\bBody Armour\b/g, "胸甲")
       .replace(/\bBody Armor\b/g, "胸甲")
@@ -2254,6 +2381,7 @@
       `升华点 ${talent.ascendancy || 0}`,
       `武器1 ${talent.set1Count || 0}`,
       `武器2 ${talent.set2Count || 0}`,
+      talent.set3Count ? `武器3 ${talent.set3Count}` : "",
     ].filter(Boolean).join(" | ");
     const section = document.createElement("section");
     section.className = "codex-section";
@@ -2363,7 +2491,33 @@
       }
       return;
     }
-    const data = await fetchLatestModel(route);
+    let data = null;
+    try {
+      data = await fetchLatestModel(route);
+    } catch (modelError) {
+      const pagePob = await waitForPagePobInput(5000);
+      if (pagePob) {
+        try {
+          const pobCode = /^https?:\/\/[^/]+\/poe2\/pob\/([^/?#]+)/i.test(pagePob)
+            ? await requestText(pobRawUrl({ pobCodeId: pagePob.match(/\/poe2\/pob\/([^/?#]+)/i)[1] }))
+            : pagePob;
+          const parsed = await normalizePobBuild(pobCode, route.character || "PoB");
+          currentModel = null;
+          currentPobTalent = parsed.talent;
+          currentPobSummary = parsed.summary || `${route.character}`;
+          lastRows = parsed.rows;
+          lastEquipment = parsed.equipment;
+          lastJewels = parsed.jewels;
+          lastText = currentCopyText();
+          await renderRows();
+          preloadNameMaps();
+          return;
+        } catch (pobError) {
+          console.warn("poe.ninja 页面 PoB 兜底解析失败", pobError);
+        }
+      }
+      throw modelError;
+    }
     const char = modelChar(data);
     currentPobTalent = null;
     currentPobSummary = "";
@@ -2431,6 +2585,11 @@
     }, 1200);
   }
 
-  start();
+  installFetchInterceptor();
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", start, { once: true });
+  } else {
+    start();
+  }
 })();
 
