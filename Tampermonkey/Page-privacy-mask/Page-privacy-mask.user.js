@@ -1,9 +1,9 @@
 // ==UserScript==
 // @name         网页隐私打码助手
 // @namespace    https://github.com/iamvicliu/Script/tree/main/Tampermonkey/Page-privacy-mask
-// @version      1.1.1
-// @updated      2026-12-06
-// @description  截图或录屏前自动给网页中的 IP（IPv4/IPv6）、邮箱、手机号打码，支持按当前网站记住手动选中打码词条（刷新持续生效）、随时点击小眼睛查看或还原原文、按站点暂停与复制局部脱敏。
+// @version      1.2.0
+// @updated      2026-12-18
+// @description  截图或录屏前自动给网页中的 IP（IPv4/IPv6）、邮箱、手机号打码，支持按当前网站记住手动选中打码词条（刷新持续生效）、随时点击小眼睛查看或还原原文、单页（当前 URL）与全站永久不打码以及复制局部脱敏。
 // @author       维克牛
 // @license      MIT
 // @homepageURL  https://github.com/iamvicliu/Script/tree/main/Tampermonkey/Page-privacy-mask
@@ -35,6 +35,7 @@
         maskPhone: false,
         maskOnCopy: false,
         pausedHosts: [],
+        pausedUrls: [],
         siteKeywords: {},
     };
 
@@ -78,6 +79,9 @@
             pausedHosts: Array.isArray(merged.pausedHosts)
                 ? Array.from(new Set(merged.pausedHosts.map((h) => String(h || '').trim().toLowerCase()).filter(Boolean)))
                 : [],
+            pausedUrls: Array.isArray(merged.pausedUrls)
+                ? Array.from(new Set(merged.pausedUrls.map((u) => String(u || '').trim()).filter(Boolean)))
+                : [],
             siteKeywords: sanitizeSiteKeywords(merged.siteKeywords),
         };
     }
@@ -112,10 +116,41 @@
         return (window.location && window.location.hostname ? window.location.hostname : '').toLowerCase();
     }
 
+    // 规范化当前页面 URL：保留 origin + pathname（去尾斜杠），并兼容 SPA Hash 路由（#/xxx，去掉 hash 内 query）
+    function getCurrentPageKey() {
+        if (!window.location) return '';
+        const origin = (window.location.origin && window.location.origin !== 'null')
+            ? window.location.origin.toLowerCase()
+            : '';
+        let pathname = window.location.pathname || '/';
+        if (pathname.length > 1 && pathname.endsWith('/')) {
+            pathname = pathname.replace(/\/+$/, '');
+        }
+        let hashRoute = '';
+        const rawHash = window.location.hash || '';
+        if (rawHash.startsWith('#/') || rawHash.startsWith('#!/')) {
+            hashRoute = rawHash.split('?')[0];
+            if (hashRoute.length > 2 && hashRoute.endsWith('/')) {
+                hashRoute = hashRoute.replace(/\/+$/, '');
+            }
+        }
+        return `${origin}${pathname}${hashRoute}`;
+    }
+
     function isHostPaused(cfg = config) {
         const host = getCurrentHost();
         if (!host) return false;
         return cfg.pausedHosts.includes(host);
+    }
+
+    function isUrlPaused(cfg = config) {
+        const pageKey = getCurrentPageKey();
+        if (!pageKey) return false;
+        return cfg.pausedUrls.includes(pageKey);
+    }
+
+    function isCurrentPagePaused(cfg = config) {
+        return isHostPaused(cfg) || isUrlPaused(cfg);
     }
 
     function getSiteKeywords(host = getCurrentHost(), cfg = config) {
@@ -990,7 +1025,7 @@
 
     function maskRoot(root = document.body, force = false) {
         if (!root) return 0;
-        if (!force && isHostPaused()) return 0;
+        if (!force && isCurrentPagePaused()) return 0;
         const nodes = collectTextNodes(root);
         if (!nodes.length) return 0;
 
@@ -1040,7 +1075,7 @@
 
     function rescanAllAutoMasks() {
         unwrapMasks('auto');
-        if (!isHostPaused()) {
+        if (!isCurrentPagePaused()) {
             maskRoot(document.body, false);
         }
     }
@@ -1168,7 +1203,8 @@
 
         const host = getCurrentHost();
         const hostLabel = host || '当前页面';
-        const paused = isHostPaused();
+        const hostPaused = isHostPaused();
+        const urlPaused = isUrlPaused();
         let draftKeywords = host ? [...getSiteKeywords(host)] : [];
 
         const backdrop = document.createElement('div');
@@ -1210,8 +1246,15 @@
                 <button type="button" class="ppm-btn-primary" id="ppm-save-config">保存并立即应用</button>
             </div>
         `;
-        panel.querySelector('.ppm-site-note').textContent =
-            `当前网站（${hostLabel}）：${paused ? '已暂停自动打码（可在油猴菜单恢复）' : '自动打码生效中'}`;
+        let siteStatusText = `当前网站（${hostLabel}）：自动打码生效中`;
+        if (hostPaused && urlPaused) {
+            siteStatusText = `当前状态：已开启「全站」与「此页面」永久不打码（可在油猴菜单恢复）`;
+        } else if (hostPaused) {
+            siteStatusText = `当前网站（${hostLabel}）：已开启「全站永久不打码」（可在油猴菜单恢复）`;
+        } else if (urlPaused) {
+            siteStatusText = `当前页面：已开启「此页面永久不打码」（可在油猴菜单恢复）`;
+        }
+        panel.querySelector('.ppm-site-note').textContent = siteStatusText;
 
         const kwSection = panel.querySelector('#ppm-kw-section');
         const kwTitle = panel.querySelector('#ppm-kw-title');
@@ -1349,7 +1392,7 @@
             closeConfigPanel();
             // 全部先还原再按新规则重扫，确保被删掉的记忆词条立刻恢复原文
             unwrapMasks('all');
-            if (!isHostPaused()) {
+            if (!isCurrentPagePaused()) {
                 maskRoot(document.body, false);
             }
             registerMenuCommands();
@@ -1382,17 +1425,19 @@
         menuIds = [];
 
         const host = getCurrentHost();
-        const paused = isHostPaused();
+        const pageKey = getCurrentPageKey();
+        const hostPaused = isHostPaused();
+        const urlPaused = isUrlPaused();
         const shortcut = getShortcutLabel();
         const kwCount = host ? getSiteKeywords(host).length : 0;
 
         const items = [
             { label: `✂️ 打码选中文字（${shortcut}）`, handler: maskSelectedText },
             {
-                label: '👀 临时还原当前页',
+                label: '👀 仅本次显示原文（刷新恢复）',
                 handler: () => {
                     const count = unwrapMasks('all');
-                    showToast(count > 0 ? `已临时还原 ${count} 处打码（刷新后恢复自动打码）` : '当前页没有已打码内容');
+                    showToast(count > 0 ? `已临时显示 ${count} 处原文（刷新后恢复自动打码）` : '当前页没有已打码内容');
                 },
             },
             {
@@ -1405,23 +1450,54 @@
             },
         ];
 
+        if (pageKey) {
+            items.push({
+                label: urlPaused ? '✅ 恢复此页面打码' : '🚫 此页面永久不打码',
+                handler: () => {
+                    const nextUrls = new Set(config.pausedUrls);
+                    if (nextUrls.has(pageKey)) {
+                        nextUrls.delete(pageKey);
+                        config = sanitizeConfig({ ...config, pausedUrls: Array.from(nextUrls) });
+                        saveConfig(config);
+                        if (isHostPaused()) {
+                            showToast('已取消此页面不打码（当前网站仍设置了「全站永久不打码」）');
+                        } else {
+                            rescanAllAutoMasks();
+                            showToast('已恢复此页面自动打码');
+                        }
+                    } else {
+                        nextUrls.add(pageKey);
+                        config = sanitizeConfig({ ...config, pausedUrls: Array.from(nextUrls) });
+                        saveConfig(config);
+                        unwrapMasks('all');
+                        showToast('已设置此页面永久不打码（刷新也生效）');
+                    }
+                    registerMenuCommands();
+                },
+            });
+        }
+
         if (host) {
             items.push({
-                label: paused ? '▶️ 恢复本站打码' : '⏸️ 暂停本站打码',
+                label: hostPaused ? '✅ 恢复全站打码' : '🚫 全站永久不打码',
                 handler: () => {
                     const nextHosts = new Set(config.pausedHosts);
                     if (nextHosts.has(host)) {
                         nextHosts.delete(host);
                         config = sanitizeConfig({ ...config, pausedHosts: Array.from(nextHosts) });
                         saveConfig(config);
-                        rescanAllAutoMasks();
-                        showToast(`已恢复 ${host} 自动打码`);
+                        if (isUrlPaused()) {
+                            showToast(`已取消 ${host} 全站不打码（当前页面仍设置了「此页面永久不打码」）`);
+                        } else {
+                            rescanAllAutoMasks();
+                            showToast(`已恢复 ${host} 全站自动打码`);
+                        }
                     } else {
                         nextHosts.add(host);
                         config = sanitizeConfig({ ...config, pausedHosts: Array.from(nextHosts) });
                         saveConfig(config);
-                        unwrapMasks('auto');
-                        showToast(`已暂停 ${host} 自动打码`);
+                        unwrapMasks('all');
+                        showToast(`已设置 ${host} 全站永久不打码（刷新也生效）`);
                     }
                     registerMenuCommands();
                 },
@@ -1585,7 +1661,7 @@
         const selection = window.getSelection ? window.getSelection() : null;
         if (!selection || !selection.rangeCount) return;
 
-        const shouldMaskAll = Boolean(config.maskOnCopy && !isHostPaused());
+        const shouldMaskAll = Boolean(config.maskOnCopy && !isCurrentPagePaused());
         const range = typeof selection.getRangeAt === 'function' ? selection.getRangeAt(0) : null;
 
         if (range && typeof range.cloneContents === 'function') {
@@ -1634,7 +1710,7 @@
         if (flushTimer) return;
         flushTimer = setTimeout(() => {
             flushTimer = null;
-            if (isHostPaused()) {
+            if (isCurrentPagePaused()) {
                 pendingRoots.clear();
                 return;
             }
@@ -1658,7 +1734,7 @@
     }
 
     const observer = new MutationObserver((mutations) => {
-        if (isApplyingMask || isHostPaused()) return;
+        if (isApplyingMask || isCurrentPagePaused()) return;
         let hasWork = false;
         for (const m of mutations) {
             if (m.type === 'characterData' && m.target) {
@@ -1682,9 +1758,45 @@
         document.addEventListener('copy', handleCopy, true);
         document.addEventListener('keydown', handleShortcut, true);
 
+        let lastPageKey = getCurrentPageKey();
+        const handleRouteChange = () => {
+            const nextPageKey = getCurrentPageKey();
+            if (nextPageKey === lastPageKey) return;
+            lastPageKey = nextPageKey;
+            registerMenuCommands();
+            if (isCurrentPagePaused()) {
+                unwrapMasks('all');
+            } else if (document.body) {
+                maskRoot(document.body, false);
+            }
+        };
+
+        window.addEventListener('hashchange', handleRouteChange);
+        window.addEventListener('popstate', handleRouteChange);
+        try {
+            if (window.history && typeof window.history.pushState === 'function') {
+                const origPush = window.history.pushState;
+                window.history.pushState = function (...args) {
+                    const ret = origPush.apply(this, args);
+                    handleRouteChange();
+                    return ret;
+                };
+            }
+            if (window.history && typeof window.history.replaceState === 'function') {
+                const origReplace = window.history.replaceState;
+                window.history.replaceState = function (...args) {
+                    const ret = origReplace.apply(this, args);
+                    handleRouteChange();
+                    return ret;
+                };
+            }
+        } catch {
+            // 忽略受限环境下的 history 包装异常
+        }
+
         const startScan = () => {
             if (!document.body) return;
-            if (!isHostPaused()) {
+            if (!isCurrentPagePaused()) {
                 maskRoot(document.body, false);
             }
             observer.observe(document.body, {
