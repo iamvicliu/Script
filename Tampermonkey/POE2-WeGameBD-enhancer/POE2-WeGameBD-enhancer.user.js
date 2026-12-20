@@ -1,8 +1,8 @@
 // ==UserScript==
 // @name         POE2 WeGameBD增强
 // @namespace    local.codex.wegame.poe2
-// @version      1.2.0
-// @updated      2026-12-20 12:08:00
+// @version      1.2.1
+// @updated      2026-12-20 12:35:00
 // @description  在 WeGame 流放之路2 BD 分享页底部展示可复制的文字版 BD 信息，并在原生天赋树上四色高亮显示公共与三套武器天赋、珠宝槽与项链涂油
 // @author       维克牛
 // @license      MIT
@@ -1147,16 +1147,29 @@
 
   function normalizeTalent(talentPayload, profilePayload) {
     const tree = talentPayload?.talent_tree || {};
-    const hashes = Array.isArray(tree.hashes) ? tree.hashes : [];
+    const hashes = Array.isArray(tree.hashes) ? tree.hashes.map(Number).filter(Number.isFinite) : [];
     const specialisations = tree.specialisations || {};
-    const set1 = Array.isArray(specialisations.set1) ? specialisations.set1 : [];
-    const set2 = Array.isArray(specialisations.set2) ? specialisations.set2 : [];
+    const set1 = Array.isArray(specialisations.set1) ? specialisations.set1.map(Number).filter(Number.isFinite) : [];
+    const set2 = Array.isArray(specialisations.set2) ? specialisations.set2.map(Number).filter(Number.isFinite) : [];
+    const set3 = Array.isArray(specialisations.set3) ? specialisations.set3.map(Number).filter(Number.isFinite) : [];
     const questStats = Array.isArray(tree.quest_stats) ? tree.quest_stats.map(cleanQuestStatText).filter(Boolean) : [];
     const jewelData = tree.jewel_data && typeof tree.jewel_data === "object" ? Object.keys(tree.jewel_data) : [];
     const assigned = Number(profilePayload?.assigned_talent_count || 0) || hashes.length || 0;
     const total = Number(profilePayload?.total_talent_count || 0) || 0;
-    if (!assigned && !total && !questStats.length && !set1.length && !set2.length && !jewelData.length) return null;
-    return { assigned, total, set1Count: set1.length, set2Count: set2.length, jewelSocketCount: jewelData.length, questStats };
+    if (!assigned && !total && !questStats.length && !set1.length && !set2.length && !set3.length && !jewelData.length) return null;
+    return {
+      assigned,
+      total,
+      hashes,
+      set1,
+      set2,
+      set3,
+      set1Count: set1.length,
+      set2Count: set2.length,
+      set3Count: set3.length,
+      jewelSocketCount: jewelData.length,
+      questStats,
+    };
   }
 
   function formatTalentText(talent) {
@@ -1167,7 +1180,9 @@
     }
     lines.push(`武器1: ${talent.set1Count || 0}`);
     lines.push(`武器2: ${talent.set2Count || 0}`);
+    if (talent.set3Count) lines.push(`武器3: ${talent.set3Count}`);
     if (talent.jewelSocketCount) lines.push(`天赋珠宝槽: ${talent.jewelSocketCount}`);
+    if (talent.anointName) lines.push(`项链涂油: ${talent.anointName}`);
     if (talent.questStats?.length) {
       lines.push("任务奖励:");
       talent.questStats.forEach((stat, index) => lines.push(`  ${index + 1}. ${stat}`));
