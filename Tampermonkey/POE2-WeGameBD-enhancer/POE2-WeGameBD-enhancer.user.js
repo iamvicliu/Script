@@ -1,9 +1,9 @@
 // ==UserScript==
 // @name         POE2 WeGameBD增强
 // @namespace    local.codex.wegame.poe2
-// @version      1.1.17
-// @updated      2026-12-14 08:06:00
-// @description  在 WeGame 流放之路2 BD 分享页底部展示可复制的文字版 BD 信息（面板/评分/装备/珠宝/天赋/技能与DPS）
+// @version      1.2.0
+// @updated      2026-12-20 12:08:00
+// @description  在 WeGame 流放之路2 BD 分享页底部展示可复制的文字版 BD 信息，并在原生天赋树上四色高亮显示公共与三套武器天赋、珠宝槽与项链涂油
 // @author       维克牛
 // @license      MIT
 // @homepageURL  https://github.com/iamvicliu/Script/tree/main/Tampermonkey/POE2-WeGameBD-enhancer
@@ -14,8 +14,10 @@
 // @grant        GM_setClipboard
 // @grant        GM_xmlhttpRequest
 // @grant        GM.xmlHttpRequest
+// @grant        unsafeWindow
 // @connect      poe2db.tw
 // @connect      cdn.poe2db.tw
+// @connect      wegame.gtimg.com
 // @noframes
 // ==/UserScript==
 
@@ -26,8 +28,25 @@
   const BASE_INFO_API = "https://www.wegame.com.cn/api/v1/wegame.pallas.poe2.Poe2BaseInfo/BtGetBase";
   const PANEL_ID = "codex-poe2-skill-text-panel";
   const STYLE_ID = "codex-poe2-skill-text-style";
-  const SCRIPT_UPDATED_AT = "2026-12-14 08:06:00";
+  const SCRIPT_UPDATED_AT = "2026-12-20 12:08:00";
   const COLLAPSE_STORAGE_KEY = "codex-poe2-wegamebd-collapse-v1";
+  const PREFS_STORAGE_KEY = "codex-poe2-wegamebd-prefs-v1";
+  function readUserPrefs() {
+    try {
+      const raw = localStorage.getItem(PREFS_STORAGE_KEY);
+      const parsed = raw ? JSON.parse(raw) : {};
+      return parsed && typeof parsed === "object" ? parsed : {};
+    } catch {
+      return {};
+    }
+  }
+  function saveUserPrefs(patch) {
+    try {
+      const next = { ...readUserPrefs(), ...patch };
+      localStorage.setItem(PREFS_STORAGE_KEY, JSON.stringify(next));
+    } catch {}
+  }
+  const initialUserPrefs = readUserPrefs();
   const NAME_LANGS = ["cn", "tw", "us"];
   const NAME_LANG_LABELS = { cn: "简体", tw: "繁体", us: "EN" };
 
@@ -41,9 +60,9 @@
   let lastPanelAttr = null;
   let lastSkillsDps = [];
   let mountWatcherStarted = false;
-  let currentFilter = "all";
-  let currentSort = "original";
-  let currentNameLang = "cn";
+  let currentFilter = ["all", "active", "passive", "spirit"].includes(initialUserPrefs.filter) ? initialUserPrefs.filter : "all";
+  let currentSort = ["original", "type"].includes(initialUserPrefs.sort) ? initialUserPrefs.sort : "original";
+  let currentNameLang = NAME_LANGS.includes(initialUserPrefs.nameLang) ? initialUserPrefs.nameLang : "cn";
   let poe2dbNameMapsPromise = null;
   let poe2dbNameMaps = null;
   let nameLangState = "ready";
@@ -592,7 +611,7 @@
     const roleTitle = [
       cleanText(role?.name),
       role?.level ? `Lv${role.level}` : "",
-      cleanText(role?.class_name || role?.class),
+      translateAscendancyName(role?.class_name || role?.class),
     ].filter(Boolean).join(" ");
 
     const lines = [];
@@ -737,7 +756,8 @@
     const text = cleanModText(value);
     const brokenFaceMatch = text.match(/^(\d+)\s*(?:个?\s*毁面首领|Broken\s*Boss\s*Faces)$/i);
     if (brokenFaceMatch) return `击杀${brokenFaceMatch[1]}个boss`;
-    return text;
+    const cleaned = text;
+    return cleaned.replace(/^(\d+)\s*Broken Boss Faces$/i, "已击碎首领面具 ×text");
   }
 
   function itemMods(entry) {
@@ -930,6 +950,21 @@
     const num = Number(value);
     if (Number.isFinite(num)) return Math.round(num).toLocaleString();
     return cleanText(value);
+  }
+
+  const ASCENDANCY_CN_MAP = {
+    "Master at Arms": "武器大师", "Gladiator": "卫士", "Champion": "冠军", "Slayer": "处刑者", "Duelist": "决斗者",
+    "Titan": "泰坦", "Warbringer": "战争使者", "Smith of Kitava": "奇塔弗的铁匠", "Warrior": "战士", "Marauder": "野蛮人",
+    "Deadeye": "锐眼", "Pathfinder": "追猎者", "Ranger": "游侠", "Amazon": "亚马逊", "Ritualist": "仪式师", "Huntress": "女猎手",
+    "Invoker": "祈求者", "Acolyte of Chayula": "夏乌拉侍僧", "Monk": "行者",
+    "Stormweaver": "风暴编织者", "Chronomancer": "时空幻术师", "Sorceress": "魔巫",
+    "Infernalist": "狱火师", "Blood Mage": "血法师", "Lich": "巫妖", "Witch": "女巫",
+    "Witchhunter": "猎巫人", "Gemling Legionnaire": "宝石林军团", "Tactician": "战术家", "Mercenary": "佣兵",
+    "Shaman": "萨满", "Oracle": "先知", "Druid": "德鲁伊", "Shadow": "暗影", "Templar": "圣堂武僧",
+  };
+  function translateAscendancyName(name) {
+    const raw = cleanText(name);
+    return raw ? (ASCENDANCY_CN_MAP[raw] || raw) : "";
   }
 
   function normalizeBuildInfo(summaryPayload, role, evaluationPayload, playSummaryPayload) {
@@ -1883,6 +1918,7 @@
     }
     if (button.dataset.nameLang) {
       currentNameLang = button.dataset.nameLang;
+      saveUserPrefs({ nameLang: currentNameLang });
       button.blur();
       await preserveScroll(async () => {
         await ensureNameLanguageLoaded();
@@ -1892,12 +1928,14 @@
     }
     if (button.dataset.filter) {
       currentFilter = button.dataset.filter;
+      saveUserPrefs({ filter: currentFilter });
       button.blur();
       await preserveScroll(() => renderRowsIntoPanel(panel));
       return;
     }
     if (button.dataset.sort) {
       currentSort = button.dataset.sort;
+      saveUserPrefs({ sort: currentSort });
       button.blur();
       await preserveScroll(() => renderRowsIntoPanel(panel));
       return;
@@ -2245,7 +2283,14 @@
         typeBadge.textContent = row.skillType || "主动技能";
         if (row.skillTypeClass) typeBadge.classList.add(row.skillTypeClass);
         card.querySelector(".codex-skill-name").textContent = localizedName(row.name);
-        card.querySelector(".codex-skill-meta").textContent = `Lv${row.level} / ${row.quality} / ${row.sockets}孔`;
+        const qualStr = String(row.quality || "品质0%");
+        const isZeroQual = /^品质?\s*0%?$/.test(qualStr) || qualStr === "0%" || qualStr === "-";
+        const sockNum = Number(row.sockets || 0);
+        card.querySelector(".codex-skill-meta").innerHTML = `
+          <span class="codex-meta-badge codex-meta-lv">Lv${escapeHtml(String(row.level || "").replace(/\(最高等级\)/g, " 满级"))}</span>
+          <span class="codex-meta-badge codex-meta-qual ${isZeroQual ? "is-zero" : ""}">${escapeHtml(qualStr)}</span>
+          <span class="codex-meta-badge codex-meta-sock ${sockNum >= 5 ? "" : "is-low"}">${escapeHtml(row.sockets)}孔</span>
+        `;
         const tags = card.querySelector(".codex-skill-tags");
         tags.innerHTML = `<span class="codex-skill-label">标签</span>${escapeHtml(row.tags || "-")}`;
         const requirements = card.querySelector(".codex-skill-requirements");
@@ -2329,6 +2374,7 @@
 
   function renderPanel(result, status) {
     ensureStyle();
+    ensureTalentOverlayStyle();
     if (typeof result === "string") {
       lastText = result || "";
       lastRows = [];
@@ -2396,6 +2442,7 @@
     const shareCode = extractShareCode();
     lastShareCode = shareCode;
     if (!shareCode) {
+      syncTalentTreeOverlay(null, null);
       const fallback = domFallbackText();
       renderPanel(fallback || "未识别到分享码。请确认当前 URL 是 #/share/... 页面。", "未识别分享码，使用页面文本兜底。");
       return;
@@ -2452,6 +2499,9 @@
       } else {
         formatted.skillsDps = [];
       }
+      const anointInfo = extractAnointFromEquipments(equipmentsResult.status === "fulfilled" ? equipmentsResult.value : null);
+      if (formatted.talent && anointInfo?.name) formatted.talent.anointName = anointInfo.name;
+      syncTalentTreeOverlay(formatted.talent, anointInfo);
       renderPanel(formatted, "BD数据已更新");
     } catch (error) {
       const fallback = domFallbackText();
@@ -2474,6 +2524,987 @@
     }, 1000);
   }
 
+  // ==================== 原生天赋树四色增强（公共 + 武器1/2/3） ====================
+  const TALENT_OVERLAY_ID = "codex-poe2-talent-overlay";
+  const TALENT_TOOLBAR_ID = "codex-poe2-talent-toolbar";
+  const TALENT_STYLE_ID = "codex-poe2-talent-overlay-style";
+  const TALENT_ZOOM_LEVELS = [0.1, 0.1246, 0.15, 0.2109, 0.2972, 0.3835, 0.5];
+  const TALENT_GROUPS = [
+    { key: "common", label: "公共", color: "#FFD84D", glow: "rgba(255, 216, 77, 0.42)", fill: "rgba(255, 216, 77, 0.14)" },
+    { key: "set1", label: "武器1", color: "#FF4D5E", glow: "rgba(255, 77, 94, 0.55)", fill: "rgba(255, 77, 94, 0.22)" },
+    { key: "set2", label: "武器2", color: "#00F0A8", glow: "rgba(0, 240, 168, 0.55)", fill: "rgba(0, 240, 168, 0.22)" },
+    { key: "set3", label: "武器3", color: "#C76BFF", glow: "rgba(199, 107, 255, 0.65)", fill: "rgba(199, 107, 255, 0.28)" },
+  ];
+
+  const savedSolo = ["common", "set1", "set2", "set3"].includes(initialUserPrefs.talentSoloKey) ? initialUserPrefs.talentSoloKey : "";
+  const talentOverlayState = {
+    enabled: initialUserPrefs.talentEnabled !== false,
+    visible: savedSolo
+      ? { common: false, set1: false, set2: false, set3: false, [savedSolo]: true }
+      : { common: true, set1: true, set2: true, set3: true },
+    soloKey: savedSolo,
+    talent: null,
+    anoint: null,
+    treeData: null,
+    treePromise: null,
+    center: null,
+    view: null,
+    canvasHooked: false,
+    renderScheduled: false,
+    frameCaptured: false,
+    renderCache: null,
+  };
+
+  function ensureTalentOverlayStyle() {
+    if (document.getElementById(TALENT_STYLE_ID)) return;
+    const style = document.createElement("style");
+    style.id = TALENT_STYLE_ID;
+    style.textContent = `
+      .passive-tree-container { position: relative !important; }
+      #${TALENT_OVERLAY_ID} {
+        position: absolute;
+        left: 0;
+        top: 0;
+        pointer-events: none;
+        z-index: 6;
+      }
+      #${TALENT_TOOLBAR_ID} {
+        position: absolute;
+        left: 10px;
+        top: 10px;
+        z-index: 25;
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 6px;
+        padding: 6px 8px;
+        border-radius: 8px;
+        background: rgba(12, 15, 22, 0.86);
+        border: 1px solid rgba(255, 255, 255, 0.16);
+        backdrop-filter: blur(6px);
+        color: #eef2f8;
+        font-size: 12px;
+        line-height: 1.2;
+        user-select: none;
+        box-shadow: 0 4px 16px rgba(0, 0, 0, 0.45);
+      }
+      #${TALENT_TOOLBAR_ID} button {
+        appearance: none;
+        border: 1px solid rgba(255, 255, 255, 0.18);
+        background: rgba(255, 255, 255, 0.06);
+        color: #e6ecf5;
+        border-radius: 999px;
+        padding: 3px 9px;
+        font-size: 12px;
+        cursor: pointer;
+        display: inline-flex;
+        align-items: center;
+        gap: 5px;
+        transition: all 0.15s ease;
+      }
+      #${TALENT_TOOLBAR_ID} button:hover {
+        background: rgba(255, 255, 255, 0.16);
+      }
+      #${TALENT_TOOLBAR_ID} button.is-off {
+        opacity: 0.38;
+        
+      }
+      #${TALENT_TOOLBAR_ID} button.is-solo {
+        border-color: #ffffff;
+        box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.45);
+        background: rgba(255, 255, 255, 0.18);
+      }
+      #${TALENT_TOOLBAR_ID} .codex-dot {
+        width: 9px;
+        height: 9px;
+        border-radius: 50%;
+        display: inline-block;
+        flex-shrink: 0;
+      }
+      #${TALENT_TOOLBAR_ID} .codex-sep {
+        width: 1px;
+        height: 16px;
+        background: rgba(255, 255, 255, 0.2);
+        margin: 0 2px;
+      }
+      #${TALENT_TOOLBAR_ID} .codex-sub-group {
+        display: inline-flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 6px;
+      }
+      #${TALENT_TOOLBAR_ID}.is-hidden-layer .codex-sep,
+      #${TALENT_TOOLBAR_ID}.is-hidden-layer .codex-sub-group {
+        display: none;
+      }
+      #${PANEL_ID} .codex-skill-meta {
+        display: inline-flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 6px;
+        border: none !important;
+        background: transparent !important;
+        padding: 0 !important;
+      }
+      #${PANEL_ID} .codex-meta-badge {
+        display: inline-flex;
+        align-items: center;
+        padding: 2px 8px;
+        border-radius: 5px;
+        font-size: 12px;
+        font-weight: 700;
+        letter-spacing: 0.2px;
+        line-height: 1.35;
+      }
+      #${PANEL_ID} .codex-meta-lv {
+        color: #ffe28a;
+        background: rgba(255, 210, 77, 0.14);
+        border: 1px solid rgba(255, 210, 77, 0.48);
+      }
+      #${PANEL_ID} .codex-meta-qual {
+        color: #5cf2ff;
+        background: rgba(92, 242, 255, 0.14);
+        border: 1px solid rgba(92, 242, 255, 0.48);
+      }
+      #${PANEL_ID} .codex-meta-qual.is-zero {
+        color: #9e9684;
+        background: rgba(255, 255, 255, 0.04);
+        border: 1px solid rgba(255, 255, 255, 0.14);
+        font-weight: 500;
+      }
+      #${PANEL_ID} .codex-meta-sock {
+        color: #f0b8ff;
+        background: rgba(199, 107, 255, 0.16);
+        border: 1px solid rgba(199, 107, 255, 0.5);
+      }
+      #${PANEL_ID} .codex-meta-sock.is-low {
+        color: #d6cbb5;
+        background: rgba(255, 255, 255, 0.06);
+        border: 1px solid rgba(255, 255, 255, 0.2);
+      }
+      #${PANEL_ID} .codex-skill-requirements {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 6px;
+        margin-top: 6px;
+      }
+      #${PANEL_ID} .codex-req-pill {
+        display: inline-flex;
+        align-items: center;
+        padding: 1px 7px;
+        border-radius: 4px;
+        font-size: 12px;
+        font-weight: 700;
+        line-height: 1.4;
+      }
+      #${PANEL_ID} .codex-req-lv {
+        color: #f7f2e4;
+        background: rgba(247, 242, 228, 0.12);
+        border: 1px solid rgba(247, 242, 228, 0.35);
+      }
+      #${PANEL_ID} .codex-req-str {
+        color: #ff8585;
+        background: rgba(255, 92, 92, 0.15);
+        border: 1px solid rgba(255, 92, 92, 0.45);
+      }
+      #${PANEL_ID} .codex-req-dex {
+        color: #6effb8;
+        background: rgba(0, 230, 118, 0.14);
+        border: 1px solid rgba(0, 230, 118, 0.45);
+      }
+      #${PANEL_ID} .codex-req-int {
+        color: #7cc4ff;
+        background: rgba(66, 165, 245, 0.16);
+        border: 1px solid rgba(66, 165, 245, 0.48);
+      }
+      #${PANEL_ID} .codex-req-other {
+        color: #f3d69c;
+        background: rgba(243, 214, 156, 0.12);
+        border: 1px solid rgba(243, 214, 156, 0.35);
+      }
+      #${TALENT_TOOLBAR_ID} .codex-legend-pill {
+        display: inline-flex;
+        align-items: center;
+        padding: 2px 8px;
+        border-radius: 999px;
+        font-size: 11px;
+        font-weight: 700;
+        cursor: default;
+      }
+      #${TALENT_TOOLBAR_ID} .codex-legend-jewel {
+        color: #5cf2ff;
+        background: rgba(92, 242, 255, 0.12);
+        border: 1px solid rgba(92, 242, 255, 0.45);
+      }
+      #${TALENT_TOOLBAR_ID} .codex-legend-anoint {
+        color: #ffd166;
+        background: rgba(255, 159, 28, 0.16);
+        border: 1px solid rgba(255, 159, 28, 0.55);
+      }
+      #${PANEL_ID} .codex-overview-meta {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 8px 12px;
+        padding-bottom: 7px;
+        margin-bottom: 2px;
+        border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+        font-size: 13px;
+      }
+      #${PANEL_ID} .codex-overview-role {
+        font-weight: 700;
+        color: #f5e6c4;
+      }
+      #${PANEL_ID} .codex-overview-title {
+        color: #d8ccb4;
+      }
+      #${PANEL_ID} .codex-overview-time {
+        color: #9e9684;
+        font-size: 12px;
+        margin-left: auto;
+      }
+      #${PANEL_ID} .codex-keydata-grid {
+        display: flex;
+        flex-direction: column;
+        gap: 7px;
+        padding: 10px 12px;
+        background: rgba(255, 255, 255, 0.02);
+        border: 1px solid rgba(255, 255, 255, 0.08);
+        border-radius: 6px;
+      }
+      #${PANEL_ID} .codex-kd-row {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 6px;
+      }
+      #${PANEL_ID} .codex-kd-label {
+        font-size: 12px;
+        color: #a99f8c;
+        min-width: 32px;
+      }
+      #${PANEL_ID} .codex-kd-pill {
+        display: inline-flex;
+        align-items: center;
+        padding: 2px 8px;
+        border-radius: 4px;
+        font-size: 12px;
+        font-weight: 700;
+        line-height: 1.35;
+      }
+      #${PANEL_ID} .codex-kd-life { color: #ff8a8a; background: rgba(255, 77, 79, 0.14); border: 1px solid rgba(255, 77, 79, 0.42); }
+      #${PANEL_ID} .codex-kd-mana { color: #7cc4ff; background: rgba(66, 165, 245, 0.14); border: 1px solid rgba(66, 165, 245, 0.42); }
+      #${PANEL_ID} .codex-kd-def { color: #e8dec8; background: rgba(232, 222, 200, 0.1); border: 1px solid rgba(232, 222, 200, 0.3); }
+      #${PANEL_ID} .codex-kd-spirit { color: #ffe28a; background: rgba(255, 210, 77, 0.14); border: 1px solid rgba(255, 210, 77, 0.45); }
+      #${PANEL_ID} .codex-kd-ms { color: #6effb8; background: rgba(0, 230, 118, 0.12); border: 1px solid rgba(0, 230, 118, 0.4); }
+      #${PANEL_ID} .codex-kd-other { color: #f0d7a3; background: rgba(240, 215, 163, 0.1); border: 1px solid rgba(240, 215, 163, 0.3); }
+      #${PANEL_ID} .codex-kd-fire { color: #ff8a65; background: rgba(255, 112, 67, 0.14); border: 1px solid rgba(255, 112, 67, 0.42); }
+      #${PANEL_ID} .codex-kd-cold { color: #64e4ff; background: rgba(56, 217, 255, 0.14); border: 1px solid rgba(56, 217, 255, 0.42); }
+      #${PANEL_ID} .codex-kd-light { color: #ffe57f; background: rgba(255, 215, 64, 0.14); border: 1px solid rgba(255, 215, 64, 0.42); }
+      #${PANEL_ID} .codex-kd-chaos { color: #e091ff; background: rgba(199, 107, 255, 0.16); border: 1px solid rgba(199, 107, 255, 0.45); }
+      #${PANEL_ID} .codex-kd-pill.is-warn { box-shadow: 0 0 0 1px #ff5252; border-color: #ff5252; color: #ffb3b3; }
+      #${PANEL_ID} .codex-anoint-pill {
+        display: inline-flex;
+        padding: 2px 8px;
+        border-radius: 4px;
+        font-weight: 700;
+        color: #ffd166;
+        background: rgba(255, 159, 28, 0.16);
+        border: 1px solid rgba(255, 159, 28, 0.5);
+      }
+      #${PANEL_ID} .codex-support-type-lineage {
+        color: #ff9ef5 !important;
+        font-weight: 700 !important;
+      }
+      #${TALENT_TOOLBAR_ID} .codex-hint {
+        color: rgba(220, 228, 242, 0.65);
+        font-size: 11px;
+        margin-left: 2px;
+      }
+    `;
+    document.head.appendChild(style);
+  }
+
+  function calcCircumcenter(a, b, c) {
+    const mid1 = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
+    const mid2 = { x: (b.x + c.x) / 2, y: (b.y + c.y) / 2 };
+    const s1 = (b.y - a.y) / (b.x - a.x);
+    const s2 = (c.y - b.y) / (c.x - b.x);
+    if (!Number.isFinite(s1) || !Number.isFinite(s2) || Math.abs(s1 - s2) < 1e-10) return { x: 0, y: 0 };
+    const p1 = -1 / s1;
+    const p2 = -1 / s2;
+    const x = (p1 * mid1.x - p2 * mid2.x + mid2.y - mid1.y) / (p1 - p2);
+    const y = p1 * (x - mid1.x) + mid1.y;
+    return { x, y };
+  }
+
+  function snapZoomLevel(rawZoom) {
+    let best = rawZoom;
+    let bestDiff = Infinity;
+    for (const z of TALENT_ZOOM_LEVELS) {
+      const diff = Math.abs(rawZoom - z);
+      if (diff < bestDiff) {
+        bestDiff = diff;
+        best = z;
+      }
+    }
+    return bestDiff < 0.015 ? best : rawZoom;
+  }
+
+  function findWeGameTreeModuleUrl() {
+    const pattern = /https:\/\/wegame\.gtimg\.com\/[^"'()\s]+\/assets\/tree-[^"'()\s]+\.js/;
+    if (typeof performance !== "undefined" && performance.getEntriesByType) {
+      const resources = performance.getEntriesByType("resource");
+      for (let i = resources.length - 1; i >= 0; i--) {
+        const name = resources[i]?.name || "";
+        if (pattern.test(name)) return name;
+      }
+    }
+    const els = document.querySelectorAll("script[src], link[href]");
+    for (const el of els) {
+      const url = el.getAttribute("src") || el.getAttribute("href") || "";
+      if (pattern.test(url)) return url;
+    }
+    return "";
+  }
+
+  async function ensureWeGameTreeData() {
+    if (talentOverlayState.treeData) return talentOverlayState.treeData;
+    if (talentOverlayState.treePromise) return talentOverlayState.treePromise;
+    talentOverlayState.treePromise = (async () => {
+      let url = "";
+      for (let attempt = 0; attempt < 25; attempt++) {
+        url = findWeGameTreeModuleUrl();
+        if (url) break;
+        await new Promise((r) => setTimeout(r, 300));
+      }
+      if (!url) return null;
+      const mod = await import(/* @vite-ignore */ url);
+      const data = mod?.default && mod.default.nodes ? mod.default : mod;
+      if (!data?.nodes) return null;
+      const starts = Object.values(data.nodes).filter((n) => n && n.classStartIndex !== undefined && Number.isFinite(n.x) && Number.isFinite(n.y)).sort((a, b) => Number(a.classStartIndex) - Number(b.classStartIndex));
+      talentOverlayState.center = starts.length >= 3 ? calcCircumcenter(starts[0], starts[1], starts[2]) : { x: 0, y: 0 };
+      talentOverlayState.treeData = data;
+      return data;
+    })().catch((err) => {
+      talentOverlayState.treePromise = null;
+      console.warn("[POE2-WeGameBD增强] 加载天赋树拓扑失败:", err);
+      return null;
+    });
+    return talentOverlayState.treePromise;
+  }
+
+  function isNativeWeaponCoverColor(styleValue) {
+    if (typeof styleValue !== "string") return false;
+    const normalized = styleValue.replace(/\s+/g, "").toLowerCase();
+    return (
+      normalized === "#be4335" ||
+      normalized === "#007d00" ||
+      normalized === "rgb(190,67,53)" ||
+      normalized === "rgb(0,125,0)"
+    );
+  }
+
+  function installPassiveTreeCanvasHook() {
+    if (talentOverlayState.canvasHooked) return;
+    talentOverlayState.canvasHooked = true;
+    const pageWin = typeof unsafeWindow !== "undefined" ? unsafeWindow : window;
+    const proto = pageWin?.CanvasRenderingContext2D?.prototype || CanvasRenderingContext2D.prototype;
+    const origClearRect = proto.clearRect;
+    const origDrawImage = proto.drawImage;
+    const origFillRect = proto.fillRect;
+    const origFill = proto.fill;
+    const origStroke = proto.stroke;
+
+    proto.clearRect = function (...args) {
+      if (this.canvas && this.canvas.id === "passive-tree") {
+        talentOverlayState.frameCaptured = false;
+        scheduleTalentOverlayDraw();
+      }
+      return origClearRect.apply(this, args);
+    };
+
+    proto.drawImage = function (...args) {
+      if (
+        this.canvas &&
+        this.canvas.id === "passive-tree" &&
+        !talentOverlayState.frameCaptured &&
+        args.length === 9 &&
+        talentOverlayState.center
+      ) {
+        const sw = Number(args[3]);
+        const sh = Number(args[4]);
+        const dx = Number(args[5]);
+        const dy = Number(args[6]);
+        const dw = Number(args[7]);
+        const dh = Number(args[8]);
+        // 严格捕获未旋转的中心圆 MainCircle（排除带旋转矩阵的 MainCircleActive）
+        if (sw >= 400 && Math.abs(sw - sh) <= 2 && dw > 20 && Math.abs(dw - dh) <= 2) {
+          const m = this.getTransform ? this.getTransform() : null;
+          const isUnrotated = !m || (Math.abs(m.b) < 1e-6 && Math.abs(m.c) < 1e-6);
+          if (isUnrotated) {
+            const zoom = snapZoomLevel(dw / (sw * 2));
+            if (zoom > 0.02 && zoom < 2) {
+              const cx = dx + dw / 2;
+              const cy = dy + dh / 2;
+              talentOverlayState.view = {
+                zoom,
+                posX: cx / zoom - talentOverlayState.center.x,
+                posY: cy / zoom - talentOverlayState.center.y,
+              };
+              talentOverlayState.frameCaptured = true;
+              drawTalentOverlayNow();
+            }
+          }
+        }
+      }
+      return origDrawImage.apply(this, args);
+    };
+
+    // 四色增强开启时，屏蔽原生暗淡的红/绿遮罩，改由高清四色覆盖层统一绘制
+    proto.fillRect = function (...args) {
+      if (this.canvas && this.canvas.id === "passive-tree" && talentOverlayState.enabled && isNativeWeaponCoverColor(this.fillStyle)) {
+        return;
+      }
+      return origFillRect.apply(this, args);
+    };
+
+    proto.fill = function (...args) {
+      if (this.canvas && this.canvas.id === "passive-tree" && talentOverlayState.enabled && isNativeWeaponCoverColor(this.fillStyle)) {
+        return;
+      }
+      return origFill.apply(this, args);
+    };
+
+    proto.stroke = function (...args) {
+      if (this.canvas && this.canvas.id === "passive-tree" && talentOverlayState.enabled && isNativeWeaponCoverColor(this.strokeStyle)) {
+        return;
+      }
+      return origStroke.apply(this, args);
+    };
+  }
+
+  function extractAnointFromEquipments(equipmentsPayload) {
+    const items = equipmentsPayload?.equipments || equipmentsPayload?.data?.equipments || equipmentsPayload?.items || [];
+    for (const entry of items) {
+      const item = entry?.item || entry || {};
+      const slot = String(item.inventoryId || entry?.inventoryId || entry?.itemSlot || "");
+      const mods = [...(item.enchantMods || []), ...(item.implicitMods || [])];
+      for (const m of mods) {
+        const raw = typeof m === "string" ? m : (m?.description || "");
+        const matchTag = raw.match(/配置\s*\[([^|\]]+)\|([^\]]+)\]/);
+        if (matchTag) {
+          return { id: matchTag[1].trim(), name: matchTag[2].trim(), slot };
+        }
+        const matchPlain = raw.match(/配置\s+([^\s,，。]+)/);
+        if (matchPlain && /Amulet|项链/i.test(slot + (item.typeLine || ""))) {
+          return { id: "", name: matchPlain[1].trim(), slot };
+        }
+      }
+    }
+    return null;
+  }
+
+  function buildTalentRenderCache(talent, treeData) {
+    if (!talent || !treeData) return null;
+    const set1 = new Set(talent.set1 || []);
+    const set2 = new Set(talent.set2 || []);
+    const set3 = new Set(talent.set3 || []);
+    const common = new Set();
+    const allActive = new Set();
+    for (const id of talent.hashes || []) {
+      const node = treeData.nodes[id];
+      if (!node || node.ascendancyName || node.isAscendancyStartNode || node.isMastery) continue;
+      allActive.add(id);
+      if (!set1.has(id) && !set2.has(id) && !set3.has(id)) common.add(id);
+    }
+    for (const s of [set1, set2, set3]) {
+      for (const id of s) {
+        const node = treeData.nodes[id];
+        if (!node || node.ascendancyName || node.isAscendancyStartNode || node.isMastery) continue;
+        allActive.add(id);
+      }
+    }
+
+    const groupSets = { common, set1, set2, set3 };
+    const edgesByGroup = { common: [], set1: [], set2: [], set3: [] };
+    const nodesByGroup = { common: [], set1: [], set2: [], set3: [] };
+    const jewelNodes = [];
+    const jewelSlotSet = new Set(Array.isArray(treeData.jewelSlots) ? treeData.jewelSlots.map(Number) : []);
+
+    for (const key of ["common", "set1", "set2", "set3"]) {
+      for (const id of groupSets[key]) {
+        const node = treeData.nodes[id];
+        if (!node) continue;
+        const isJewel = Boolean(node.isJewelSocket || jewelSlotSet.has(Number(id)) || (node.name && node.name.includes("珠宝插槽")));
+        const baseR = node.isKeystone ? 112 : (node.isNotable || isJewel ? 82 : 56);
+        nodesByGroup[key].push({ x: node.x, y: node.y, baseR });
+        if (isJewel) {
+          jewelNodes.push({ x: node.x, y: node.y, baseR: 96, group: key });
+        }
+      }
+    }
+
+    const edgesList = Array.isArray(treeData.edges) ? treeData.edges : Object.values(treeData.edges || {});
+    for (const edge of edgesList) {
+      if (!edge) continue;
+      const fromId = Number(edge.from);
+      const toId = Number(edge.to);
+      if (!allActive.has(fromId) || !allActive.has(toId)) continue;
+      const n1 = treeData.nodes[fromId];
+      const n2 = treeData.nodes[toId];
+      if (!n1 || !n2) continue;
+
+      let item;
+      if (edge.orbit && edge.orbit !== 0) {
+        const rWorld = Math.hypot(n1.x - edge.orbitX, n1.y - edge.orbitY);
+        let startAngle = calcAngleBetween({ x: edge.orbitX, y: edge.orbitY }, { x: edge.orbitX + rWorld, y: edge.orbitY }, n1);
+        let endAngle = calcAngleBetween({ x: edge.orbitX, y: edge.orbitY }, { x: edge.orbitX + rWorld, y: edge.orbitY }, n2);
+        let diff = endAngle - startAngle;
+        while (diff <= -Math.PI) diff += Math.PI * 2;
+        while (diff > Math.PI) diff -= Math.PI * 2;
+        if (diff < 0) {
+          const tmp = startAngle;
+          startAngle = endAngle;
+          endAngle = tmp;
+        }
+        item = { isArc: true, ox: edge.orbitX, oy: edge.orbitY, rWorld, startAngle, endAngle };
+      } else {
+        item = { isArc: false, x1: n1.x, y1: n1.y, x2: n2.x, y2: n2.y };
+      }
+
+      if (common.has(fromId) && common.has(toId)) {
+        edgesByGroup.common.push(item);
+      }
+      for (const key of ["set1", "set2", "set3"]) {
+        const s = groupSets[key];
+        if ((s.has(fromId) && (s.has(toId) || common.has(toId))) || (s.has(toId) && (s.has(fromId) || common.has(fromId)))) {
+          edgesByGroup[key].push(item);
+        }
+      }
+    }
+
+    // 匹配项链涂油大点
+    let anointNode = null;
+    const anoint = talentOverlayState.anoint;
+    if (anoint && (anoint.id || anoint.name)) {
+      for (const node of Object.values(treeData.nodes)) {
+        if (!node || !Number.isFinite(node.x) || !Number.isFinite(node.y)) continue;
+        if ((anoint.id && node.id === anoint.id) || (anoint.name && node.name === anoint.name)) {
+          anointNode = { x: node.x, y: node.y, baseR: 108, name: anoint.name || node.name };
+          break;
+        }
+      }
+    }
+
+    return {
+      counts: { common: common.size, set1: set1.size, set2: set2.size, set3: set3.size },
+      edgesByGroup,
+      nodesByGroup,
+      jewelNodes,
+      anointNode,
+    };
+  }
+
+  function getTalentRenderCache() {
+    if (talentOverlayState.renderCache) return talentOverlayState.renderCache;
+    if (!talentOverlayState.talent || !talentOverlayState.treeData) return null;
+    talentOverlayState.renderCache = buildTalentRenderCache(talentOverlayState.talent, talentOverlayState.treeData);
+    return talentOverlayState.renderCache;
+  }
+
+  function calcAngleBetween(origin, p1, p2) {
+    const x1 = p1.x - origin.x;
+    const y1 = p1.y - origin.y;
+    const x2 = p2.x - origin.x;
+    const y2 = p2.y - origin.y;
+    return Math.atan2(x1 * y2 - y1 * x2, x1 * x2 + y1 * y2);
+  }
+
+  function ensureTalentOverlayElements(baseCanvas) {
+    const container = baseCanvas.parentElement;
+    if (!container) return null;
+    ensureTalentOverlayStyle();
+    let overlay = container.querySelector(`#${TALENT_OVERLAY_ID}`);
+    if (!overlay) {
+      overlay = document.createElement("canvas");
+      overlay.id = TALENT_OVERLAY_ID;
+      container.appendChild(overlay);
+    }
+    if (overlay.width !== baseCanvas.width || overlay.height !== baseCanvas.height) {
+      overlay.width = baseCanvas.width;
+      overlay.height = baseCanvas.height;
+    }
+    overlay.style.width = `${baseCanvas.clientWidth || baseCanvas.width}px`;
+    overlay.style.height = `${baseCanvas.clientHeight || baseCanvas.height}px`;
+    ensureTalentToolbar(container);
+    return overlay;
+  }
+
+  function updateTalentToolbarUI() {
+    const toolbar = document.getElementById(TALENT_TOOLBAR_ID);
+    if (!toolbar) return;
+    const talent = talentOverlayState.talent;
+    const cache = getTalentRenderCache();
+    const counts = cache ? cache.counts : {
+      common: talent?.hashes?.length || 0,
+      set1: talent?.set1Count || 0,
+      set2: talent?.set2Count || 0,
+      set3: talent?.set3Count || 0,
+    };
+    toolbar.classList.toggle("is-hidden-layer", !talentOverlayState.enabled);
+    const toggleBtn = toolbar.querySelector("[data-talent-toggle]");
+    if (toggleBtn) {
+      toggleBtn.textContent = talentOverlayState.enabled ? "关闭高亮" : "开启高亮";
+      toggleBtn.classList.toggle("is-solo", false);
+      toggleBtn.classList.toggle("is-off", false);
+    }
+    const allBtn = toolbar.querySelector("[data-talent-all]");
+    if (allBtn) {
+      allBtn.classList.toggle("is-solo", talentOverlayState.enabled && !talentOverlayState.soloKey);
+      allBtn.classList.toggle("is-off", Boolean(talentOverlayState.soloKey));
+    }
+    if (talentOverlayState.soloKey && (counts[talentOverlayState.soloKey] || 0) === 0 && (counts.common || counts.set1 || counts.set2)) {
+      talentOverlayState.soloKey = "";
+      talentOverlayState.visible = { common: true, set1: true, set2: true, set3: true };
+    }
+    for (const g of TALENT_GROUPS) {
+      const btn = toolbar.querySelector(`[data-talent-group="${g.key}"]`);
+      if (!btn) continue;
+      const cnt = counts[g.key] || 0;
+      const countEl = btn.querySelector(".codex-count");
+      if (countEl) countEl.textContent = String(cnt);
+      if (g.key === "set3") {
+        btn.style.display = cnt > 0 ? "inline-flex" : "none";
+      }
+      const isSelected = talentOverlayState.enabled && talentOverlayState.soloKey === g.key;
+      const isDimmed = Boolean(talentOverlayState.soloKey) && talentOverlayState.soloKey !== g.key;
+      btn.classList.toggle("is-solo", isSelected);
+      btn.classList.toggle("is-off", isDimmed);
+    }
+    const jewelLegend = toolbar.querySelector("[data-talent-jewel-legend]");
+    if (jewelLegend) {
+      const jCount = cache?.jewelNodes?.length ?? (talent?.jewelSocketCount || 0);
+      jewelLegend.textContent = `◇ 珠宝 ${jCount}`;
+      jewelLegend.style.display = jCount > 0 ? "inline-flex" : "none";
+    }
+    const anointLegend = toolbar.querySelector("[data-talent-anoint-legend]");
+    if (anointLegend) {
+      const aName = cache?.anointNode?.name || talentOverlayState.anoint?.name || "";
+      anointLegend.textContent = aName ? `◎ 涂油·${aName}` : "";
+      anointLegend.style.display = aName ? "inline-flex" : "none";
+    }
+  }
+
+  function ensureTalentToolbar(container) {
+    let toolbar = container.querySelector(`#${TALENT_TOOLBAR_ID}`);
+    if (toolbar) {
+      updateTalentToolbarUI();
+      return toolbar;
+    }
+    toolbar = document.createElement("div");
+    toolbar.id = TALENT_TOOLBAR_ID;
+    toolbar.innerHTML = `
+      <button type="button" data-talent-toggle="1">关闭高亮</button>
+      <span class="codex-sep"></span>
+      <span class="codex-sub-group">
+        <button type="button" data-talent-all="1">全部</button>
+        ${TALENT_GROUPS.map(
+          (g) => `
+          <button type="button" data-talent-group="${g.key}">
+            <span class="codex-dot" style="background:${g.color};box-shadow:0 0 6px ${g.color};"></span>
+            <span>${g.label}</span>
+            <span class="codex-count">0</span>
+          </button>`
+        ).join("")}
+        <span class="codex-sep"></span>
+        <span class="codex-legend-pill codex-legend-jewel" data-talent-jewel-legend="1">◇ 珠宝 0</span>
+        <span class="codex-legend-pill codex-legend-anoint" data-talent-anoint-legend="1" style="display:none;">◎ 涂油</span>
+      </span>
+    `;
+    ["mousedown", "pointerdown", "mouseup", "wheel", "dblclick", "click"].forEach((evt) => {
+      toolbar.addEventListener(evt, (e) => e.stopPropagation());
+    });
+    toolbar.addEventListener("click", (e) => {
+      const btn = e.target.closest("button");
+      if (!btn) return;
+      if (btn.hasAttribute("data-talent-toggle")) {
+        talentOverlayState.enabled = !talentOverlayState.enabled;
+        saveUserPrefs({ talentEnabled: talentOverlayState.enabled });
+        updateTalentToolbarUI();
+        drawTalentOverlayNow();
+        return;
+      }
+      if (btn.hasAttribute("data-talent-all")) {
+        talentOverlayState.enabled = true;
+        talentOverlayState.soloKey = "";
+        talentOverlayState.visible = { common: true, set1: true, set2: true, set3: true };
+        saveUserPrefs({ talentEnabled: true, talentSoloKey: "" });
+        updateTalentToolbarUI();
+        drawTalentOverlayNow();
+        return;
+      }
+      const key = btn.getAttribute("data-talent-group");
+      if (key) {
+        talentOverlayState.enabled = true;
+        if (talentOverlayState.soloKey === key) {
+          talentOverlayState.soloKey = "";
+          talentOverlayState.visible = { common: true, set1: true, set2: true, set3: true };
+        } else {
+          talentOverlayState.soloKey = key;
+          talentOverlayState.visible = { common: false, set1: false, set2: false, set3: false, [key]: true };
+        }
+        saveUserPrefs({ talentEnabled: true, talentSoloKey: talentOverlayState.soloKey });
+        updateTalentToolbarUI();
+        drawTalentOverlayNow();
+      }
+    });
+    container.appendChild(toolbar);
+    updateTalentToolbarUI();
+    return toolbar;
+  }
+
+  function drawTalentOverlayNow() {
+    talentOverlayState.renderScheduled = false;
+    const baseCanvas = document.getElementById("passive-tree");
+    if (!baseCanvas) return;
+    const overlay = ensureTalentOverlayElements(baseCanvas);
+    if (!overlay) return;
+    const ctx = overlay.getContext("2d");
+    if (!ctx) return;
+    ctx.clearRect(0, 0, overlay.width, overlay.height);
+
+    if (!talentOverlayState.enabled) return;
+    const cache = getTalentRenderCache();
+    if (!cache) return;
+
+    const view = talentOverlayState.view || (talentOverlayState.center
+      ? {
+          zoom: 0.1,
+          posX: talentOverlayState.center.x + baseCanvas.width / 0.1 / 2,
+          posY: talentOverlayState.center.y + baseCanvas.height / 0.1 / 2,
+        }
+      : null);
+    if (!view) return;
+
+    const { zoom, posX, posY } = view;
+    const ow = overlay.width;
+    const oh = overlay.height;
+    const drawOrder = ["common", "set1", "set2", "set3"];
+
+    // 1. 极速绘制四色连线（无 shadowBlur，采用双层描边实现清晰发光，耗时 < 0.3ms）
+    ctx.save();
+    ctx.lineCap = "round";
+    for (const key of drawOrder) {
+      if (!talentOverlayState.visible[key]) continue;
+      const g = TALENT_GROUPS.find((item) => item.key === key);
+      const edges = cache.edgesByGroup[key];
+      if (!edges || !edges.length) continue;
+
+      const coreW = Math.max(2.2, (key === "common" ? 24 : 32) * zoom);
+      const haloW = coreW * 2.1;
+
+      const traceEdges = () => {
+        ctx.beginPath();
+        for (let i = 0; i < edges.length; i++) {
+          const e = edges[i];
+          if (e.isArc) {
+            const cx = (e.ox + posX) * zoom;
+            const cy = (e.oy + posY) * zoom;
+            const rs = e.rWorld * zoom;
+            if (cx + rs < 0 || cx - rs > ow || cy + rs < 0 || cy - rs > oh) continue;
+            ctx.moveTo(cx + Math.cos(e.startAngle) * rs, cy + Math.sin(e.startAngle) * rs);
+            ctx.arc(cx, cy, rs, e.startAngle, e.endAngle, false);
+          } else {
+            const x1 = (e.x1 + posX) * zoom;
+            const y1 = (e.y1 + posY) * zoom;
+            const x2 = (e.x2 + posX) * zoom;
+            const y2 = (e.y2 + posY) * zoom;
+            if ((x1 < 0 && x2 < 0) || (x1 > ow && x2 > ow) || (y1 < 0 && y2 < 0) || (y1 > oh && y2 > oh)) continue;
+            ctx.moveTo(x1, y1);
+            ctx.lineTo(x2, y2);
+          }
+        }
+      };
+
+      traceEdges();
+      ctx.strokeStyle = g.glow;
+      ctx.lineWidth = haloW;
+      ctx.globalAlpha = key === "common" ? 0.35 : 0.48;
+      ctx.stroke();
+
+      ctx.strokeStyle = g.color;
+      ctx.lineWidth = coreW;
+      ctx.globalAlpha = key === "common" ? 0.82 : 0.98;
+      ctx.stroke();
+    }
+    ctx.restore();
+
+    // 1.5 精准镂空所有激活节点圆心内部，防止连线戳进节点图标内部
+    ctx.save();
+    ctx.globalCompositeOperation = "destination-out";
+    ctx.beginPath();
+    for (const key of drawOrder) {
+      const nodes = cache.nodesByGroup[key];
+      if (!nodes || !nodes.length) continue;
+      for (let i = 0; i < nodes.length; i++) {
+        const n = nodes[i];
+        const px = (n.x + posX) * zoom;
+        const py = (n.y + posY) * zoom;
+        const r = Math.max(3.5, n.baseR * zoom * 0.92);
+        if (px + r < 0 || px - r > ow || py + r < 0 || py - r > oh) continue;
+        ctx.moveTo(px + r, py);
+        ctx.arc(px, py, r, 0, Math.PI * 2);
+      }
+    }
+    ctx.fillStyle = "#000000";
+    ctx.fill();
+    ctx.restore();
+
+    // 2. 极速绘制四色节点外环（批量路径渲染，0 卡顿）
+    ctx.save();
+    for (const key of drawOrder) {
+      if (!talentOverlayState.visible[key]) continue;
+      const g = TALENT_GROUPS.find((item) => item.key === key);
+      const nodes = cache.nodesByGroup[key];
+      if (!nodes || !nodes.length) continue;
+
+      const ringW = Math.max(2, (key === "common" ? 16 : 22) * zoom);
+      ctx.beginPath();
+      for (let i = 0; i < nodes.length; i++) {
+        const n = nodes[i];
+        const px = (n.x + posX) * zoom;
+        const py = (n.y + posY) * zoom;
+        const r = Math.max(4, n.baseR * zoom);
+        if (px + r < 0 || px - r > ow || py + r < 0 || py - r > oh) continue;
+        ctx.moveTo(px + r, py);
+        ctx.arc(px, py, r, 0, Math.PI * 2);
+      }
+
+      ctx.fillStyle = g.fill;
+      ctx.globalAlpha = key === "set3" ? 0.45 : 0.22;
+      ctx.fill();
+
+      ctx.strokeStyle = g.color;
+      ctx.lineWidth = ringW;
+      ctx.globalAlpha = key === "common" ? 0.88 : 1;
+      ctx.stroke();
+    }
+    ctx.restore();
+
+    // 3. 醒目标记已激活珠宝槽（亮青白双层菱形钻石框）
+    if (cache.jewelNodes && cache.jewelNodes.length) {
+      ctx.save();
+      for (let i = 0; i < cache.jewelNodes.length; i++) {
+        const jn = cache.jewelNodes[i];
+        if (!talentOverlayState.visible[jn.group]) continue;
+        const px = (jn.x + posX) * zoom;
+        const py = (jn.y + posY) * zoom;
+        const r = Math.max(10, jn.baseR * zoom * 1.25);
+        if (px + r < 0 || px - r > ow || py + r < 0 || py - r > oh) continue;
+
+        ctx.beginPath();
+        ctx.moveTo(px, py - r);
+        ctx.lineTo(px + r, py);
+        ctx.lineTo(px, py + r);
+        ctx.lineTo(px - r, py);
+        ctx.closePath();
+        ctx.fillStyle = "rgba(56, 232, 255, 0.22)";
+        ctx.fill();
+        ctx.strokeStyle = "rgba(56, 232, 255, 0.5)";
+        ctx.lineWidth = Math.max(4, 34 * zoom);
+        ctx.stroke();
+        ctx.strokeStyle = "#5CF2FF";
+        ctx.lineWidth = Math.max(2, 16 * zoom);
+        ctx.stroke();
+
+        // 内层白亮细菱形增强辨识度
+        const r2 = r * 0.72;
+        ctx.beginPath();
+        ctx.moveTo(px, py - r2);
+        ctx.lineTo(px + r2, py);
+        ctx.lineTo(px, py + r2);
+        ctx.lineTo(px - r2, py);
+        ctx.closePath();
+        ctx.strokeStyle = "#FFFFFF";
+        ctx.lineWidth = Math.max(1.2, 8 * zoom);
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+
+    // 4. 醒目标记项链涂油大点（亮橙金虚线外环 + 实线内环 + 悬浮文字标签）
+    if (cache.anointNode) {
+      const an = cache.anointNode;
+      const px = (an.x + posX) * zoom;
+      const py = (an.y + posY) * zoom;
+      const r = Math.max(11, an.baseR * zoom * 1.15);
+      if (px + r * 3 >= 0 && px - r * 3 <= ow && py + r * 3 >= 0 && py - r * 3 <= oh) {
+        ctx.save();
+        ctx.beginPath();
+        ctx.arc(px, py, r, 0, Math.PI * 2);
+        ctx.fillStyle = "rgba(255, 159, 28, 0.28)";
+        ctx.fill();
+        ctx.strokeStyle = "#FF9F1C";
+        ctx.lineWidth = Math.max(2.5, 22 * zoom);
+        ctx.stroke();
+
+        ctx.beginPath();
+        ctx.setLineDash([Math.max(4, 24 * zoom), Math.max(3, 16 * zoom)]);
+        ctx.arc(px, py, r * 1.38, 0, Math.PI * 2);
+        ctx.strokeStyle = "#FFE066";
+        ctx.lineWidth = Math.max(2, 14 * zoom);
+        ctx.stroke();
+        ctx.setLineDash([]);
+
+        // 清晰标签：涂油 · XXX
+        const label = `涂油 · ${an.name}`;
+        ctx.font = "bold 12px -apple-system, BlinkMacSystemFont, sans-serif";
+        const tw = ctx.measureText(label).width;
+        const padX = 7;
+        const boxW = tw + padX * 2;
+        const boxH = 20;
+        const bx = px - boxW / 2;
+        const by = py - r * 1.45 - boxH - 4;
+        ctx.fillStyle = "rgba(20, 14, 6, 0.9)";
+        ctx.strokeStyle = "#FF9F1C";
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.roundRect ? ctx.roundRect(bx, by, boxW, boxH, 5) : ctx.rect(bx, by, boxW, boxH);
+        ctx.fill();
+        ctx.stroke();
+        ctx.fillStyle = "#FFD166";
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.fillText(label, px, by + boxH / 2 + 0.5);
+        ctx.restore();
+      }
+    }
+  }
+
+  function scheduleTalentOverlayDraw() {
+    if (talentOverlayState.renderScheduled) return;
+    talentOverlayState.renderScheduled = true;
+    requestAnimationFrame(drawTalentOverlayNow);
+  }
+
+  function syncTalentTreeOverlay(talent, anoint) {
+    talentOverlayState.talent = talent || null;
+    talentOverlayState.anoint = anoint || null;
+    talentOverlayState.renderCache = null;
+    ensureWeGameTreeData().then(() => {
+      talentOverlayState.renderCache = null;
+      updateTalentToolbarUI();
+      drawTalentOverlayNow();
+      window.dispatchEvent(new Event("resize"));
+    });
+  }
+
+  installPassiveTreeCanvasHook();
+  // ==================== 原生天赋树四色增强 END ====================
+
+  if (currentNameLang !== "cn") { ensureNameLanguageLoaded(currentNameLang).then(() => { const p = document.getElementById(PANEL_ID); if (p) renderRowsIntoPanel(p); }).catch(() => {}); }
   refresh();
   startMountWatcher();
   watchRoute();
