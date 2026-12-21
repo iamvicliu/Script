@@ -1,9 +1,9 @@
 // ==UserScript==
 // @name         GitHub 增强套件
 // @namespace    https://github.com/iamvicliu/Script/tree/main/Tampermonkey/GitHub-enhancer
-// @version      0.7.1
+// @version      0.7.2
 // @updated      2026-12-21
-// @description  增强 GitHub 日常使用体验（7 项可独立开关）：【普通用户】Markdown 图片原地看大图、Releases 平台筛选与长日志折叠、列表直达 Releases、仓库活跃度时间高亮、Stars & 详情页所属 List 标签；【开发者】公开/私有/已归档仓库一眼区分、公开仓库顶栏 DeepWiki 入口
+// @description  增强 GitHub 日常使用体验（7 项可独立开关）：【普通用户】Markdown 图片原地看大图、仓库活跃度时间高亮、Releases 平台筛选与长日志折叠、列表直达 Releases、Stars & 详情页所属 List 标签；【开发者】公开/私有/已归档仓库一眼区分、公开仓库顶栏 DeepWiki 入口
 // @author       维克牛
 // @license      MIT
 // @homepageURL  https://github.com/iamvicliu/Script/tree/main/Tampermonkey/GitHub-enhancer
@@ -3497,9 +3497,9 @@
   // 按使用场景排序：普通用户（逛项目/下软件/理收藏）→ 开发者（看源码/管仓库）
   const FEATURES = [
     imageLightboxFeature,
+    repoFreshnessFeature,
     releaseFilterFeature,
     quickReleasesFeature,
-    repoFreshnessFeature,
     starListBadgesFeature,
     visibilityBadgeFeature,
     deepWikiFeature,
