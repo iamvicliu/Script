@@ -1,9 +1,9 @@
 // ==UserScript==
 // @name         GitHub 增强套件
 // @namespace    https://github.com/iamvicliu/Script/tree/main/Tampermonkey/GitHub-enhancer
-// @version      0.5.0
-// @updated      2026-12-06
-// @description  增强 GitHub 视觉辨识与日常使用体验：功能1 强化 Private / Public / Internal 列表与详情页区分；功能2 Releases 平台筛选与长更新日志折叠（兼容高速下载脚本）；功能3 禁用 GitHub 易误触单键快捷键（s / w）；功能4 Markdown 图片点击原地看大图；功能5 仓库活跃度时间分级高亮（一眼看出项目近期是否在更新）
+// @version      0.6.0
+// @updated      2026-12-21
+// @description  增强 GitHub 视觉辨识与日常使用体验：功能1 强化 Private / Public / Internal 与 Archived 归档仓库区分；功能2 Releases 平台筛选与长更新日志折叠（兼容高速下载脚本）；功能3 禁用 GitHub 易误触单键快捷键（s / w）；功能4 Markdown 图片点击原地看大图；功能5 仓库活跃度时间分级高亮；功能6 Stars 与仓库详情页显示所属 List 标签；功能7 列表直达 Releases；功能8 公开仓库顶栏 DeepWiki 入口
 // @author       维克牛
 // @license      MIT
 // @homepageURL  https://github.com/iamvicliu/Script/tree/main/Tampermonkey/GitHub-enhancer
@@ -62,6 +62,18 @@
     },
     // 功能5：仓库活跃度时间分级高亮（纯本地解析 relative-time，不调 API）
     repoFreshness: {
+      enabled: true,
+    },
+    // 功能6：Stars 页面与仓库详情页显示所属 List 标签
+    starListBadges: {
+      enabled: true,
+    },
+    // 功能7：Stars / 仓库列表 / 搜索结果页直达 Releases 快捷入口（纯 URL 拼接，零请求）
+    quickReleases: {
+      enabled: true,
+    },
+    // 功能8：公开仓库顶栏 DeepWiki 快捷入口（纯 URL 拼接，零请求，私有库不显示）
+    deepWikiLink: {
       enabled: true,
     },
   };
@@ -407,10 +419,35 @@
           mask-image: ${SVG_BUILDING};
         }
 
-        /* 归档仓库略微柔和以示区分 */
-        html[data-ghe-vis-enabled="true"] span[data-ghe-vis][data-ghe-vis-variant="archive"] {
-          opacity: 0.85;
-          border-style: dashed !important;
+        /* 归档仓库（Archived）醒目警示样式：浅橙底 + 橙棕字 + 虚线边框，一眼排雷 */
+        html[data-ghe-vis-enabled="true"] span[data-ghe-vis][data-ghe-vis-variant="archive"],
+        html[data-ghe-vis-enabled="true"] span[data-ghe-archived="true"] {
+          color: #c2410c !important;
+          background-color: #fff7ed !important;
+          border: 1px dashed #fb923c !important;
+          border-radius: 999px !important;
+          padding: 1px 8px !important;
+          font-weight: 600 !important;
+          opacity: 1 !important;
+        }
+        [data-color-mode="dark"] html[data-ghe-vis-enabled="true"] span[data-ghe-vis][data-ghe-vis-variant="archive"],
+        html[data-color-mode="dark"][data-ghe-vis-enabled="true"] span[data-ghe-vis][data-ghe-vis-variant="archive"],
+        html[data-color-mode="dark"][data-ghe-vis-enabled="true"] span[data-ghe-archived="true"] {
+          color: #fdba74 !important;
+          background-color: rgba(234, 88, 12, 0.18) !important;
+          border-color: rgba(251, 146, 60, 0.48) !important;
+        }
+        @media (prefers-color-scheme: dark) {
+          html[data-color-mode="auto"][data-ghe-vis-enabled="true"] span[data-ghe-vis][data-ghe-vis-variant="archive"],
+          html[data-color-mode="auto"][data-ghe-vis-enabled="true"] span[data-ghe-archived="true"] {
+            color: #fdba74 !important;
+            background-color: rgba(234, 88, 12, 0.18) !important;
+            border-color: rgba(251, 146, 60, 0.48) !important;
+          }
+        }
+        html[data-ghe-vis-enabled="true"][data-ghe-vis-bar="true"] [data-ghe-archived-row="true"] {
+          border-left: 3px dashed #fb923c !important;
+          padding-left: 12px !important;
         }
 
         /* ===== 仓库列表页 Private 左侧细微指示条（可关闭） ===== */
@@ -546,11 +583,19 @@
       if (!this.isCandidateBadge(el)) return;
 
       const text = (el.textContent || '').trim();
+      const isStandaloneArchived = /^Archived$/i.test(text);
       const match = VISIBILITY_PATTERN.exec(text);
       if (!match) {
         if (el.hasAttribute('data-ghe-vis')) {
           el.removeAttribute('data-ghe-vis');
           el.removeAttribute('data-ghe-vis-variant');
+        }
+        if (isStandaloneArchived) {
+          el.setAttribute('data-ghe-archived', 'true');
+          const archRow = el.closest('li[data-testid="repository-list-item"], [data-testid="results-list"] > div, .col-12.d-block, #user-repositories-list li');
+          if (archRow) archRow.setAttribute('data-ghe-archived-row', 'true');
+        } else if (el.hasAttribute('data-ghe-archived')) {
+          el.removeAttribute('data-ghe-archived');
         }
         return;
       }
@@ -567,13 +612,16 @@
         el.removeAttribute('data-ghe-vis-variant');
       }
 
-      // 兼容新版 React 列表项（没有经典 li.private 类名时也能显示左侧边条）
-      const listItem = el.closest('li[data-testid="repository-list-item"], [data-testid="results-list"] > div');
+      // 兼容新版 React 列表项与经典列表项
+      const listItem = el.closest('li[data-testid="repository-list-item"], [data-testid="results-list"] > div, .col-12.d-block, #user-repositories-list li');
       if (listItem) {
         if (kind === 'private') {
           listItem.setAttribute('data-ghe-vis-row', 'private');
         } else if (listItem.getAttribute('data-ghe-vis-row') === 'private') {
           listItem.removeAttribute('data-ghe-vis-row');
+        }
+        if (variant === 'archive') {
+          listItem.setAttribute('data-ghe-archived-row', 'true');
         }
       }
     },
@@ -631,8 +679,10 @@
         if (val === 'true') return 'public';
       }
 
-      // 信号 4：回退检查详情页主标题区域尚未处理的 Label
-      const fallbackLabel = document.querySelector('#repo-title-component span.Label, #repository-container-header span.Label');
+      // 信号 4：回退检查详情页主标题区域尚未处理的 Label（兼容老版 .Label 与新版 prc-Label-Label）
+      const fallbackLabel = document.querySelector(
+        '#repo-title-component span.Label, #repo-title-component span[class*="prc-Label-Label"], #repository-container-header span.Label'
+      );
       if (fallbackLabel) {
         const m = VISIBILITY_PATTERN.exec((fallbackLabel.textContent || '').trim());
         if (m) return m[1].toLowerCase();
@@ -2778,6 +2828,759 @@
   };
 
   // ============================================================================
+  // 6.5 功能6：Stars 页面显示仓库所属 List 标签（零 Token 同源抓取 + 实时联动）
+  // ============================================================================
+  const SVG_LIST_TAG =
+    "url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath fill='black' d='M2 2.5A2.5 2.5 0 0 1 4.5 0h7A2.5 2.5 0 0 1 14 2.5v12.25a.75.75 0 0 1-1.186.61L8 11.922 3.186 15.36A.75.75 0 0 1 2 14.75V2.5Zm2.5-1a1 1 0 0 0-1 1v10.79l4.064-2.903a.75.75 0 0 1 .872 0l4.064 2.903V2.5a1 1 0 0 0-1-1h-7Z'/%3E%3C/svg%3E\")";
+
+  const STAR_LIST_BADGES_CSS = `
+    .ghe-star-list-badges {
+      display: none;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 5px;
+      margin-left: 8px;
+      vertical-align: middle;
+      font-weight: 500;
+    }
+    html.ghe-star-lists-enabled .ghe-star-list-badges {
+      display: inline-flex;
+    }
+    .ghe-star-list-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 0 8px;
+      height: 20px;
+      line-height: 18px;
+      font-size: 11.5px;
+      font-weight: 500;
+      border-radius: 999px;
+      text-decoration: none !important;
+      color: #4338ca !important;
+      background: #eef2ff;
+      border: 1px solid rgba(99, 102, 241, 0.28);
+      transition: background-color 0.15s ease, border-color 0.15s ease;
+      max-width: 220px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .ghe-star-list-badge:hover {
+      background: #e0e7ff;
+      border-color: rgba(79, 70, 229, 0.45);
+    }
+    .ghe-star-list-badge::before {
+      content: "";
+      display: inline-block;
+      width: 11px;
+      height: 11px;
+      flex: 0 0 auto;
+      background-color: currentColor;
+      -webkit-mask: ${SVG_LIST_TAG} no-repeat center / contain;
+      mask: ${SVG_LIST_TAG} no-repeat center / contain;
+    }
+    [data-color-mode="dark"] .ghe-star-list-badge {
+      color: #a5b4fc !important;
+      background: rgba(129, 140, 248, 0.16);
+      border-color: rgba(129, 140, 248, 0.34);
+    }
+    [data-color-mode="dark"] .ghe-star-list-badge:hover {
+      background: rgba(129, 140, 248, 0.26);
+      border-color: rgba(165, 180, 252, 0.5);
+    }
+    @media (prefers-color-scheme: dark) {
+      [data-color-mode="auto"] .ghe-star-list-badge {
+        color: #a5b4fc !important;
+        background: rgba(129, 140, 248, 0.16);
+        border-color: rgba(129, 140, 248, 0.34);
+      }
+      [data-color-mode="auto"] .ghe-star-list-badge:hover {
+        background: rgba(129, 140, 248, 0.26);
+        border-color: rgba(165, 180, 252, 0.5);
+      }
+    }
+  `;
+
+  const starListBadgesFeature = {
+    id: 'starListBadges',
+    CACHE_TTL_MS: 10 * 60 * 1000,
+    MAX_PAGES_PER_LIST: 10,
+    FETCH_CONCURRENCY: 2,
+    memoryCache: {},
+    inFlight: {},
+
+    getStarsOwner() {
+      if (typeof window === 'undefined' || !window.location) return null;
+      const params = new URLSearchParams(window.location.search || '');
+      if (params.get('tab') !== 'stars') return null;
+      const m = (window.location.pathname || '').match(/^\/([^/]+)\/?$/);
+      if (!m) return null;
+      const seg = m[1];
+      if (NON_REPO_FIRST_SEGMENTS.has(seg.toLowerCase())) return null;
+      return seg;
+    },
+
+    getCacheKey(owner) {
+      return `ghe_star_lists_v2:${String(owner || '').toLowerCase()}`;
+    },
+
+    readCache(owner) {
+      const key = this.getCacheKey(owner);
+      const mem = this.memoryCache[key];
+      if (mem && Date.now() - mem.ts < this.CACHE_TTL_MS) return mem;
+      try {
+        if (typeof sessionStorage !== 'undefined') {
+          const raw = sessionStorage.getItem(key);
+          if (raw) {
+            const parsed = JSON.parse(raw);
+            if (parsed && parsed.repoMap && Date.now() - parsed.ts < this.CACHE_TTL_MS) {
+              this.memoryCache[key] = parsed;
+              return parsed;
+            }
+          }
+        }
+      } catch {
+        // 忽略存储读取异常
+      }
+      return null;
+    },
+
+    writeCache(owner, payload) {
+      const key = this.getCacheKey(owner);
+      const record = {
+        ts: Date.now(),
+        lists: payload.lists || [],
+        repoMap: payload.repoMap || {},
+      };
+      this.memoryCache[key] = record;
+      try {
+        if (typeof sessionStorage !== 'undefined') {
+          sessionStorage.setItem(key, JSON.stringify(record));
+        }
+      } catch {
+        // 忽略存储写入异常
+      }
+      return record;
+    },
+
+    clearCache(owner) {
+      const key = this.getCacheKey(owner);
+      delete this.memoryCache[key];
+      delete this.inFlight[key];
+      try {
+        if (typeof sessionStorage !== 'undefined') {
+          sessionStorage.removeItem(key);
+        }
+      } catch {
+        // 忽略清理异常
+      }
+    },
+
+    // 从页面顶部「Lists」卡片区提取该用户的全部 List 列表
+    collectPageLists(owner) {
+      const prefix = `/stars/${owner.toLowerCase()}/lists/`;
+      const anchors = document.querySelectorAll('a[href*="/lists/"]');
+      const seen = new Set();
+      const lists = [];
+      for (let i = 0; i < anchors.length; i++) {
+        const a = anchors[i];
+        const href = a.getAttribute('href') || '';
+        if (!href.toLowerCase().startsWith(prefix)) continue;
+        const cleanHref = href.split('?')[0].split('#')[0];
+        if (seen.has(cleanHref)) continue;
+        const h3 = a.querySelector('h3');
+        const name = (h3 ? h3.textContent : a.textContent || '').trim().replace(/\s+/g, ' ');
+        if (!name) continue;
+        seen.add(cleanHref);
+        lists.push({ name, href: cleanHref });
+      }
+      return lists;
+    },
+
+    // 解析单个 List 页面中的全部仓库（支持自动翻页）
+    async fetchListRepos(listInfo) {
+      const repos = new Set();
+      let nextUrl = listInfo.href;
+      let pageCount = 0;
+
+      while (nextUrl && pageCount < this.MAX_PAGES_PER_LIST) {
+        pageCount++;
+        const resp = await fetch(nextUrl, { credentials: 'same-origin' });
+        if (!resp.ok) break;
+        const html = await resp.text();
+        if (typeof DOMParser !== 'function') break;
+        const doc = new DOMParser().parseFromString(html, 'text/html');
+        const links = doc.querySelectorAll('#user-list-repositories h2 a, #user-list-repositories h3 a, .col-12 h2 a, .col-12 h3 a');
+        for (let i = 0; i < links.length; i++) {
+          const href = links[i].getAttribute('href') || '';
+          const m = href.match(/^\/([^/]+\/[^/]+)\/?$/);
+          if (m) repos.add(m[1].toLowerCase());
+        }
+        const nextEl = doc.querySelector('a.next_page, a[rel="next"]');
+        const candidate = nextEl ? nextEl.getAttribute('href') : null;
+        if (candidate && candidate !== nextUrl) {
+          nextUrl = candidate;
+        } else {
+          nextUrl = null;
+        }
+      }
+      return Array.from(repos);
+    },
+
+    // 后台并发抓取全部 List 映射（并发上限 2，渐进式更新页面）
+    async ensureListsLoaded(owner, forceRefresh = false) {
+      const key = this.getCacheKey(owner);
+      const pageLists = this.collectPageLists(owner);
+      const cached = forceRefresh ? null : this.readCache(owner);
+
+      // 若缓存有效且与页面顶部 List 列表一致，直接命中缓存
+      if (cached) {
+        if (pageLists.length === 0) return cached;
+        const cachedSig = (cached.lists || []).map((l) => `${l.href}|${l.name}`).join('\n');
+        const pageSig = pageLists.map((l) => `${l.href}|${l.name}`).join('\n');
+        if (cachedSig === pageSig) return cached;
+      }
+
+      const targetLists = pageLists.length > 0 ? pageLists : (cached && cached.lists ? cached.lists : []);
+      if (targetLists.length === 0) return cached;
+      if (this.inFlight[key]) return this.inFlight[key];
+
+      const task = (async () => {
+        const repoMap = {};
+        let cursor = 0;
+        const worker = async () => {
+          while (cursor < targetLists.length) {
+            const current = targetLists[cursor++];
+            try {
+              const repos = await this.fetchListRepos(current);
+              for (const repoKey of repos) {
+                if (!repoMap[repoKey]) repoMap[repoKey] = [];
+                if (!repoMap[repoKey].some((item) => item.href === current.href)) {
+                  repoMap[repoKey].push({ name: current.name, href: current.href });
+                }
+              }
+              // 渐进渲染：每完成一个 List 立即更新当前页
+              this.memoryCache[key] = { ts: Date.now(), lists: targetLists, repoMap };
+              this.renderVisibleCards(owner, repoMap, targetLists);
+            } catch {
+              // 网络失败时静默降级，保留 DOM 侧已读取的标签
+            }
+          }
+        };
+
+        const workers = [];
+        const count = Math.min(this.FETCH_CONCURRENCY, targetLists.length);
+        for (let i = 0; i < count; i++) workers.push(worker());
+        await Promise.all(workers);
+
+        const finalRecord = this.writeCache(owner, { lists: targetLists, repoMap });
+        this.renderVisibleCards(owner, finalRecord.repoMap, finalRecord.lists);
+        return finalRecord;
+      })();
+
+      this.inFlight[key] = task;
+      try {
+        return await task;
+      } finally {
+        delete this.inFlight[key];
+      }
+    },
+
+    // 读取单个仓库卡片中已渲染的下拉勾选状态（源 A：零请求即时生效）
+    readCardDomSelectedLists(card, knownLists) {
+      const selectedBtns = card.querySelectorAll('button[data-input-name="list_ids[]"][aria-selected="true"]');
+      if (!selectedBtns.length) return null;
+      const nameToHref = new Map((knownLists || []).map((l) => [l.name, l.href]));
+      const result = [];
+      for (let i = 0; i < selectedBtns.length; i++) {
+        const labelEl = selectedBtns[i].querySelector('.ActionListItem-label');
+        const name = (labelEl ? labelEl.textContent : selectedBtns[i].textContent || '').trim();
+        if (!name) continue;
+        result.push({ name, href: nameToHref.get(name) || '' });
+      }
+      return result;
+    },
+
+    renderBadgeForCard(card, repoKey, listItems) {
+      const h3 = card.querySelector('h3');
+      if (!h3) return;
+      let container = h3.querySelector('.ghe-star-list-badges');
+      const items = Array.isArray(listItems) ? listItems : [];
+      if (items.length === 0) {
+        if (container) container.remove();
+        return;
+      }
+
+      const sig = items.map((item) => `${item.name}|${item.href || ''}`).join('||');
+      if (container && container.getAttribute('data-ghe-sig') === sig) return;
+
+      if (!container) {
+        container = document.createElement('span');
+        container.className = 'ghe-star-list-badges';
+        h3.appendChild(container);
+      }
+      container.setAttribute('data-ghe-sig', sig);
+      container.textContent = '';
+
+      for (const item of items) {
+        const el = document.createElement(item.href ? 'a' : 'span');
+        el.className = 'ghe-star-list-badge';
+        el.textContent = item.name;
+        if (item.href) {
+          el.setAttribute('href', item.href);
+          el.setAttribute('title', `已加入 List：${item.name}（点击查看）`);
+        } else {
+          el.setAttribute('title', `已加入 List：${item.name}`);
+        }
+        container.appendChild(el);
+      }
+    },
+
+    renderVisibleCards(owner, repoMap, knownLists) {
+      const cards = document.querySelectorAll('.col-12.d-block');
+      for (let i = 0; i < cards.length; i++) {
+        const card = cards[i];
+        const link = card.querySelector('h3 a[href]');
+        if (!link) continue;
+        const href = link.getAttribute('href') || '';
+        const m = href.match(/^\/([^/]+\/[^/]+)\/?$/);
+        if (!m) continue;
+        const repoKey = m[1].toLowerCase();
+
+        // 若卡片内已渲染 List 下拉菜单，以 DOM 最新勾选状态为准；否则回退到缓存映射
+        const hasRenderedMenu = card.querySelector('button[data-input-name="list_ids[]"]') !== null;
+        let items = [];
+        if (hasRenderedMenu) {
+          items = this.readCardDomSelectedLists(card, knownLists) || [];
+        } else if (repoMap && Array.isArray(repoMap[repoKey])) {
+          items = repoMap[repoKey];
+        }
+        this.renderBadgeForCard(card, repoKey, items);
+      }
+    },
+
+    syncSingleCardFromDom(card) {
+      const owner = this.getStarsOwner();
+      if (!owner || !card) return;
+      const link = card.querySelector('h3 a[href]');
+      if (!link) return;
+      const m = (link.getAttribute('href') || '').match(/^\/([^/]+\/[^/]+)\/?$/);
+      if (!m) return;
+      const repoKey = m[1].toLowerCase();
+      const cached = this.readCache(owner) || { lists: this.collectPageLists(owner), repoMap: {} };
+      const knownLists = cached.lists && cached.lists.length ? cached.lists : this.collectPageLists(owner);
+      const selected = this.readCardDomSelectedLists(card, knownLists) || [];
+
+      const nextRepoMap = { ...(cached.repoMap || {}) };
+      if (selected.length > 0) {
+        nextRepoMap[repoKey] = selected;
+      } else {
+        delete nextRepoMap[repoKey];
+      }
+      this.writeCache(owner, { lists: knownLists, repoMap: nextRepoMap });
+      this.renderBadgeForCard(card, repoKey, selected);
+    },
+
+    getLoggedInUser() {
+      const meta = typeof document !== 'undefined' ? document.querySelector('meta[name="user-login"]') : null;
+      return meta ? (meta.getAttribute('content') || '').trim() : '';
+    },
+
+    getDetailRepoKey() {
+      if (typeof window === 'undefined' || !window.location) return null;
+      if (!document.querySelector('#repo-title-component, #repository-container-header')) return null;
+      const segments = (window.location.pathname || '').split('/').filter(Boolean);
+      if (segments.length < 2) return null;
+      if (NON_REPO_FIRST_SEGMENTS.has(segments[0].toLowerCase())) return null;
+      return `${segments[0]}/${segments[1]}`.toLowerCase();
+    },
+
+    renderDetailPageBadges() {
+      const repoKey = this.getDetailRepoKey();
+      const loginUser = this.getLoggedInUser();
+      if (!repoKey || !loginUser) return;
+      const titleContainer = document.querySelector('#repo-title-component');
+      if (!titleContainer) return;
+
+      const cached = this.readCache(loginUser);
+      const knownLists = cached && cached.lists ? cached.lists : [];
+      const headerRoot = document.querySelector('#repository-container-header') || document;
+      const hasRenderedMenu = headerRoot.querySelector('button[data-input-name="list_ids[]"]') !== null;
+
+      let items = [];
+      if (hasRenderedMenu) {
+        items = this.readCardDomSelectedLists(headerRoot, knownLists) || [];
+      } else if (cached && cached.repoMap && Array.isArray(cached.repoMap[repoKey])) {
+        items = cached.repoMap[repoKey];
+      }
+
+      let container = titleContainer.querySelector('.ghe-star-list-badges');
+      if (items.length === 0) {
+        if (container) container.remove();
+        return;
+      }
+      const sig = items.map((item) => `${item.name}|${item.href || ''}`).join('||');
+      if (container && container.getAttribute('data-ghe-sig') === sig) return;
+
+      if (!container) {
+        container = document.createElement('span');
+        container.className = 'ghe-star-list-badges';
+        titleContainer.appendChild(container);
+      }
+      container.setAttribute('data-ghe-sig', sig);
+      container.textContent = '';
+
+      for (const item of items) {
+        const el = document.createElement(item.href ? 'a' : 'span');
+        el.className = 'ghe-star-list-badge';
+        el.textContent = item.name;
+        if (item.href) {
+          el.setAttribute('href', item.href);
+          el.setAttribute('title', `已加入 List：${item.name}（点击查看）`);
+        } else {
+          el.setAttribute('title', `已加入 List：${item.name}`);
+        }
+        container.appendChild(el);
+      }
+    },
+
+    syncDetailPageFromDom() {
+      const repoKey = this.getDetailRepoKey();
+      const loginUser = this.getLoggedInUser();
+      if (!repoKey || !loginUser) return;
+      const headerRoot = document.querySelector('#repository-container-header') || document;
+      const cached = this.readCache(loginUser) || { lists: [], repoMap: {} };
+      const knownLists = cached.lists || [];
+      const selected = this.readCardDomSelectedLists(headerRoot, knownLists) || [];
+      const nextRepoMap = { ...(cached.repoMap || {}) };
+      if (selected.length > 0) {
+        nextRepoMap[repoKey] = selected;
+      } else {
+        delete nextRepoMap[repoKey];
+      }
+      this.writeCache(loginUser, { lists: knownLists, repoMap: nextRepoMap });
+      this.renderDetailPageBadges();
+    },
+
+    applyRootFlags() {
+      const root = document.documentElement;
+      if (!root) return;
+      root.classList.toggle('ghe-star-lists-enabled', Boolean(config.starListBadges && config.starListBadges.enabled));
+    },
+
+    getMenus() {
+      const on = Boolean(config.starListBadges && config.starListBadges.enabled);
+      const items = [
+        {
+          label: `${on ? '✅' : '⬜'} Stars & 详情页显示所属 List 标签`,
+          onClick: () => {
+            if (!config.starListBadges) config.starListBadges = { enabled: true };
+            config.starListBadges.enabled = !on;
+          },
+        },
+      ];
+      if (on && this.getStarsOwner()) {
+        items.push({
+          label: '🔄 刷新 Stars List 标签缓存',
+          onClick: () => {
+            const owner = this.getStarsOwner();
+            if (!owner) return;
+            this.clearCache(owner);
+            this.ensureListsLoaded(owner, true);
+          },
+        });
+      }
+      return items;
+    },
+
+    init() {
+      injectCSS(STAR_LIST_BADGES_CSS);
+      this.applyRootFlags();
+
+      // 实时联动：在 Stars 页或仓库详情页勾选/取消某个 List 后立即同步胶囊与缓存
+      if (typeof document !== 'undefined' && typeof document.addEventListener === 'function') {
+        document.addEventListener('click', (e) => {
+          if (!config.starListBadges || !config.starListBadges.enabled) return;
+          const target = e.target;
+          if (!target || typeof target.closest !== 'function') return;
+          const listOptionBtn = target.closest('button[data-input-name="list_ids[]"]');
+          if (!listOptionBtn) return;
+          const card = listOptionBtn.closest('.col-12.d-block');
+          if (card) {
+            setTimeout(() => this.syncSingleCardFromDom(card), 220);
+            setTimeout(() => this.syncSingleCardFromDom(card), 800);
+          } else if (this.getDetailRepoKey()) {
+            setTimeout(() => this.syncDetailPageFromDom(), 220);
+            setTimeout(() => this.syncDetailPageFromDom(), 800);
+          }
+        }, true);
+      }
+    },
+
+    scan() {
+      if (!config.starListBadges || !config.starListBadges.enabled) return;
+      const owner = this.getStarsOwner();
+      if (owner) {
+        const pageLists = this.collectPageLists(owner);
+        const cached = this.readCache(owner);
+        this.renderVisibleCards(owner, cached ? cached.repoMap : null, pageLists.length ? pageLists : (cached ? cached.lists : []));
+        this.ensureListsLoaded(owner, false);
+        return;
+      }
+      // 仓库详情页：复用缓存或当前页下拉状态展示所属 List 胶囊
+      this.renderDetailPageBadges();
+    },
+  };
+
+  // ============================================================================
+  // 6.6 功能7：Stars / 仓库列表 / 搜索结果页直达 Releases 快捷入口（零请求）
+  // ============================================================================
+  const SVG_TAG_ICON =
+    "url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath fill='black' d='M1 7.775V2.75C1 1.784 1.784 1 2.75 1h5.025c.464 0 .91.184 1.238.513l6.25 6.25a1.75 1.75 0 0 1 0 2.474l-5.026 5.026a1.75 1.75 0 0 1-2.474 0l-6.25-6.25A1.752 1.752 0 0 1 1 7.775Zm1.5 0c0 .066.026.13.073.177l6.25 6.25a.25.25 0 0 0 .354 0l5.025-5.025a.25.25 0 0 0 0-.354l-6.25-6.25a.25.25 0 0 0-.177-.073H2.75a.25.25 0 0 0-.25.25ZM6 5a1 1 0 1 1 0 2 1 1 0 0 1 0-2Z'/%3E%3C/svg%3E\")";
+
+  const QUICK_RELEASES_CSS = `
+    .ghe-quick-releases {
+      display: none;
+      align-items: center;
+      gap: 4px;
+      margin-left: 12px;
+      font-size: 12px;
+      font-weight: 500;
+      color: #57606a !important;
+      text-decoration: none !important;
+      vertical-align: middle;
+      transition: color 0.15s ease;
+    }
+    html.ghe-quick-releases-enabled .ghe-quick-releases {
+      display: inline-flex;
+    }
+    .ghe-quick-releases:hover {
+      color: #0969da !important;
+      text-decoration: underline !important;
+    }
+    .ghe-quick-releases::before {
+      content: "";
+      display: inline-block;
+      width: 12px;
+      height: 12px;
+      flex: 0 0 auto;
+      background-color: currentColor;
+      -webkit-mask: ${SVG_TAG_ICON} no-repeat center / contain;
+      mask: ${SVG_TAG_ICON} no-repeat center / contain;
+    }
+    [data-color-mode="dark"] .ghe-quick-releases {
+      color: #8b949e !important;
+    }
+    [data-color-mode="dark"] .ghe-quick-releases:hover {
+      color: #58a6ff !important;
+    }
+    @media (prefers-color-scheme: dark) {
+      [data-color-mode="auto"] .ghe-quick-releases {
+        color: #8b949e !important;
+      }
+      [data-color-mode="auto"] .ghe-quick-releases:hover {
+        color: #58a6ff !important;
+      }
+    }
+  `;
+
+  const quickReleasesFeature = {
+    id: 'quickReleases',
+
+    applyRootFlags() {
+      const root = document.documentElement;
+      if (!root) return;
+      root.classList.toggle('ghe-quick-releases-enabled', Boolean(config.quickReleases && config.quickReleases.enabled));
+    },
+
+    getMenus() {
+      const on = Boolean(config.quickReleases && config.quickReleases.enabled);
+      return [
+        {
+          label: `${on ? '✅' : '⬜'} 列表直达 Releases 快捷入口`,
+          onClick: () => {
+            if (!config.quickReleases) config.quickReleases = { enabled: true };
+            config.quickReleases.enabled = !on;
+          },
+        },
+      ];
+    },
+
+    init() {
+      injectCSS(QUICK_RELEASES_CSS);
+      this.applyRootFlags();
+    },
+
+    scan() {
+      if (!config.quickReleases || !config.quickReleases.enabled) return;
+      // 覆盖 Stars 列表、用户仓库列表、组织仓库列表与新版搜索结果列表
+      const cards = document.querySelectorAll(
+        '.col-12.d-block, #user-repositories-list li, [data-testid="results-list"] > div'
+      );
+      for (let i = 0; i < cards.length; i++) {
+        const card = cards[i];
+        if (card.querySelector('.ghe-quick-releases')) continue;
+        const repoAnchor = card.querySelector('h3 a[href], h2.h3 a[href], a[itemprop="name codeRepository"], a[data-testid="search-result-link"]');
+        if (!repoAnchor) continue;
+        const href = (repoAnchor.getAttribute('href') || '').split('?')[0].split('#')[0];
+        const m = href.match(/^\/([^/]+\/[^/]+)\/?$/);
+        if (!m) continue;
+        const firstSeg = m[1].split('/')[0].toLowerCase();
+        if (NON_REPO_FIRST_SEGMENTS.has(firstSeg)) continue;
+
+        // 定位底部元信息栏
+        const metaRow =
+          card.querySelector('.f6.color-fg-muted') ||
+          (card.querySelector('relative-time') ? card.querySelector('relative-time').parentElement : null);
+        if (!metaRow) continue;
+
+        const link = document.createElement('a');
+        link.className = 'ghe-quick-releases';
+        link.setAttribute('href', `/${m[1]}/releases`);
+        link.setAttribute('title', `直达 ${m[1]} 的 Releases 下载页`);
+        link.textContent = 'Releases ↗';
+        metaRow.appendChild(link);
+      }
+    },
+  };
+
+  // ============================================================================
+  // 6.7 功能8：公开仓库顶栏 DeepWiki 快捷入口（纯 URL 拼接，私有库绝不显示）
+  // ============================================================================
+  const SVG_BOOK_SPARK =
+    "url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath fill='black' d='M0 1.75A.75.75 0 0 1 .75 1h4.253c1.227 0 2.317.59 3 1.501A3.743 3.743 0 0 1 11.006 1h4.245a.75.75 0 0 1 .75.75v10.5a.75.75 0 0 1-.75.75h-4.507a2.25 2.25 0 0 0-1.591.659l-.622.621a.75.75 0 0 1-1.06 0l-.622-.621A2.25 2.25 0 0 0 5.258 13H.75a.75.75 0 0 1-.75-.75Zm7.251 10.324.004-5.073-.002-2.253A2.25 2.25 0 0 0 5.003 2.5H1.5v9h3.757a3.75 3.75 0 0 1 1.994.574ZM8.755 4.75l-.004 7.322a3.752 3.752 0 0 1 1.992-.572H14.5v-9h-3.495a2.25 2.25 0 0 0-2.25 2.25Z'/%3E%3C/svg%3E\")";
+
+  const DEEPWIKI_CSS = `
+    .ghe-deepwiki-item {
+      display: none !important;
+    }
+    html.ghe-deepwiki-enabled .ghe-deepwiki-item {
+      display: list-item !important;
+    }
+    .ghe-deepwiki-btn {
+      display: inline-flex !important;
+      align-items: center;
+      gap: 5px;
+      height: 28px;
+      padding: 0 10px !important;
+      font-size: 12px !important;
+      font-weight: 500 !important;
+      line-height: 20px !important;
+      text-decoration: none !important;
+      white-space: nowrap;
+      border-radius: 6px;
+    }
+    .ghe-deepwiki-btn::before {
+      content: "";
+      display: inline-block;
+      width: 14px;
+      height: 14px;
+      flex: 0 0 auto;
+      background-color: currentColor;
+      opacity: 0.78;
+      -webkit-mask: ${SVG_BOOK_SPARK} no-repeat center / contain;
+      mask: ${SVG_BOOK_SPARK} no-repeat center / contain;
+    }
+  `;
+
+  const deepWikiFeature = {
+    id: 'deepWikiLink',
+
+    getPublicRepoNwo() {
+      if (typeof window === 'undefined' || !window.location) return null;
+      const header = document.querySelector('#repository-container-header, #repo-title-component');
+      if (!header) return null;
+
+      // 私有或内部仓库严禁显示 DeepWiki 入口（多信号交叉防护）
+      const metaPublic = document.querySelector('meta[name="octolytics-dimension-repository_public"]');
+      if (metaPublic && (metaPublic.getAttribute('content') || '').trim().toLowerCase() === 'false') {
+        return null;
+      }
+      const rootVis = document.documentElement ? document.documentElement.getAttribute('data-ghe-repo-vis') : null;
+      if (rootVis === 'private' || rootVis === 'internal') return null;
+      if (document.querySelector('#repo-title-component svg.octicon-lock, #repository-container-header svg.octicon-lock, .AppHeader-context svg.octicon-lock')) {
+        return null;
+      }
+      const labelScope = document.querySelector('#repository-container-header') || header.parentElement || header;
+      const labels = labelScope.querySelectorAll('span.Label, span[data-component="Label"], span[class*="prc-Label-Label"]');
+      for (let i = 0; i < labels.length; i++) {
+        const txt = (labels[i].textContent || '').trim().toLowerCase();
+        if (txt.startsWith('private') || txt.startsWith('internal')) return null;
+      }
+
+      const segments = (window.location.pathname || '').split('/').filter(Boolean);
+      if (segments.length < 2) return null;
+      if (NON_REPO_FIRST_SEGMENTS.has(segments[0].toLowerCase())) return null;
+      return `${segments[0]}/${segments[1]}`;
+    },
+
+    findActionsList() {
+      const legacy = document.querySelector('#repository-container-header ul.pagehead-actions, ul.pagehead-actions');
+      if (legacy) return legacy;
+      const reactActions = document.querySelector('ul[class*="RepoHeaderActions"]');
+      if (reactActions) return reactActions;
+      const forkEl = document.querySelector('#fork-button, a[href$="/fork"], [data-testid="fork-button"]');
+      return forkEl ? forkEl.closest('ul') : null;
+    },
+
+    applyRootFlags() {
+      const root = document.documentElement;
+      if (!root) return;
+      root.classList.toggle('ghe-deepwiki-enabled', Boolean(config.deepWikiLink && config.deepWikiLink.enabled));
+    },
+
+    getMenus() {
+      const on = Boolean(config.deepWikiLink && config.deepWikiLink.enabled);
+      return [
+        {
+          label: `${on ? '✅' : '⬜'} 公开仓库顶栏 DeepWiki 入口`,
+          onClick: () => {
+            if (!config.deepWikiLink) config.deepWikiLink = { enabled: true };
+            config.deepWikiLink.enabled = !on;
+          },
+        },
+      ];
+    },
+
+    init() {
+      injectCSS(DEEPWIKI_CSS);
+      this.applyRootFlags();
+    },
+
+    scan() {
+      if (!config.deepWikiLink || !config.deepWikiLink.enabled) return;
+      const nwo = this.getPublicRepoNwo();
+      const existing = document.querySelector('.ghe-deepwiki-item');
+      if (!nwo) {
+        if (existing) existing.remove();
+        return;
+      }
+      const actions = this.findActionsList();
+      if (!actions) return;
+
+      const targetHref = `https://deepwiki.com/${nwo}`;
+      if (existing) {
+        const a = existing.querySelector('a');
+        if (a && a.getAttribute('href') === targetHref && existing.parentElement === actions) return;
+        existing.remove();
+      }
+
+      const li = document.createElement('li');
+      li.className = 'ghe-deepwiki-item';
+      const a = document.createElement('a');
+      a.className = 'btn-sm btn ghe-deepwiki-btn';
+      a.setAttribute('href', targetHref);
+      a.setAttribute('target', '_blank');
+      a.setAttribute('rel', 'noopener noreferrer');
+      a.setAttribute('title', `在 DeepWiki 查看 ${nwo} 的 AI 架构与源码文档`);
+      a.textContent = 'DeepWiki ↗';
+      li.appendChild(a);
+      actions.insertBefore(li, actions.firstChild);
+    },
+  };
+
+  // ============================================================================
   // 7. 功能注册表与 SPA / 动态 DOM 调度器
   // ============================================================================
   const FEATURES = [
@@ -2786,6 +3589,9 @@
     shortcutGuardFeature,
     imageLightboxFeature,
     repoFreshnessFeature,
+    starListBadgesFeature,
+    quickReleasesFeature,
+    deepWikiFeature,
   ];
 
   // 合并高频 DOM 变更，按帧批量增量扫描
@@ -2800,13 +3606,18 @@
         node.classList.contains('ghe-platform-filter') ||
         node.classList.contains('ghe-release-filter-notice') ||
         node.classList.contains('ghe-notes-toggle') ||
-        node.classList.contains('ghe-lightbox-overlay'))
+        node.classList.contains('ghe-lightbox-overlay') ||
+        node.classList.contains('ghe-star-list-badges') ||
+        node.classList.contains('ghe-star-list-badge') ||
+        node.classList.contains('ghe-quick-releases') ||
+        node.classList.contains('ghe-deepwiki-item') ||
+        node.classList.contains('ghe-deepwiki-btn'))
     ) {
       return true;
     }
     if (
       typeof node.closest === 'function' &&
-      node.closest('.ghe-platform-filter, .ghe-release-filter-notice, .ghe-notes-toggle, .ghe-lightbox-overlay')
+      node.closest('.ghe-platform-filter, .ghe-release-filter-notice, .ghe-notes-toggle, .ghe-lightbox-overlay, .ghe-star-list-badges, .ghe-quick-releases, .ghe-deepwiki-item')
     ) {
       return true;
     }
@@ -2893,6 +3704,7 @@
     // 兼容 GitHub Turbo / PJAX 局部路由切换与浏览器前进后退
     const onRouteChange = () => {
       imageLightboxFeature.close();
+      MenuManager.refreshAllMenus(FEATURES);
       scheduleScan(document);
     };
     ['turbo:load', 'turbo:render', 'turbo:frame-load', 'pjax:end'].forEach((evt) => {
