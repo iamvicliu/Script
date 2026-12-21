@@ -1,9 +1,9 @@
 // ==UserScript==
 // @name         GitHub 增强套件
 // @namespace    https://github.com/iamvicliu/Script/tree/main/Tampermonkey/GitHub-enhancer
-// @version      0.6.0
+// @version      0.7.0
 // @updated      2026-12-21
-// @description  增强 GitHub 视觉辨识与日常使用体验：功能1 强化 Private / Public / Internal 与 Archived 归档仓库区分；功能2 Releases 平台筛选与长更新日志折叠（兼容高速下载脚本）；功能3 禁用 GitHub 易误触单键快捷键（s / w）；功能4 Markdown 图片点击原地看大图；功能5 仓库活跃度时间分级高亮；功能6 Stars 与仓库详情页显示所属 List 标签；功能7 列表直达 Releases；功能8 公开仓库顶栏 DeepWiki 入口
+// @description  增强 GitHub 视觉辨识与日常使用体验（7 项可独立开关）：【视觉辨识】公开/私有/已归档仓库区分、仓库活跃度时间高亮、Stars & 详情页所属 List 标签；【快捷直达】列表直达 Releases、公开仓库顶栏 DeepWiki 入口；【阅读与下载】Releases 平台筛选与长日志折叠、Markdown 图片原地看大图
 // @author       维克牛
 // @license      MIT
 // @homepageURL  https://github.com/iamvicliu/Script/tree/main/Tampermonkey/GitHub-enhancer
@@ -42,7 +42,7 @@
       // 私有仓库浏览器标签页标题前置 🔒
       prefixPrivateTabTitle: true,
     },
-    // 功能2：Releases 平台筛选与长更新日志折叠
+    // 功能：Releases 平台筛选与长更新日志折叠
     releaseFilter: {
       enabled: true,
       // null 表示首次按当前操作系统自动检测；[] 表示显示全部
@@ -51,12 +51,7 @@
       collapseLongNotes: true,
       notesMaxHeight: 420,
     },
-    // 功能3：禁用 GitHub 易误触全局单键快捷键
-    shortcutGuard: {
-      enabled: true,
-      blockedKeys: ['s', 'w'],
-    },
-    // 功能4：Markdown 图片点击原地看大图（Lightbox 灯箱）
+    // 功能：Markdown 图片点击原地看大图（Lightbox 灯箱）
     imageLightbox: {
       enabled: true,
     },
@@ -839,7 +834,7 @@
       const opt = config.visibilityBadge;
       return [
         {
-          label: `${opt.enabled ? '✅' : '⬜'} 功能1：Private / Public 区分增强`,
+          label: `${opt.enabled ? '✅' : '⬜'} 公开 / 私有 / 已归档仓库区分`,
           onClick: () => {
             opt.enabled = !opt.enabled;
           },
@@ -1674,7 +1669,7 @@
       const opt = config.releaseFilter;
       return [
         {
-          label: `${opt.enabled ? '✅' : '⬜'} 功能2：Releases 平台筛选`,
+          label: `${opt.enabled ? '✅' : '⬜'} Releases 平台筛选`,
           onClick: () => {
             opt.enabled = !opt.enabled;
           },
@@ -1696,91 +1691,7 @@
   };
 
   // ============================================================================
-  // 5. 功能3：禁用 GitHub 易误触全局单键快捷键（s / w）
-  // ============================================================================
-  const shortcutGuardFeature = {
-    id: 'shortcutGuard',
-    name: '禁用误触快捷键 (s / w)',
-
-    isEditableTarget(target) {
-      if (!target) return false;
-      const tag = typeof target.tagName === 'string' ? target.tagName.toUpperCase() : '';
-      if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return true;
-      if (target.isContentEditable === true) return true;
-      if (typeof target.getAttribute === 'function') {
-        const ce = target.getAttribute('contenteditable');
-        if (ce === 'true' || ce === '') return true;
-      }
-      if (typeof target.closest === 'function') {
-        if (
-          target.closest(
-            'input, textarea, select, [contenteditable="true"], [contenteditable=""], [role="textbox"], .CodeMirror, .cm-editor'
-          )
-        ) {
-          return true;
-        }
-      }
-      return false;
-    },
-
-    applyRootFlags() {
-      document.documentElement.setAttribute(
-        'data-ghe-shortcut-guard',
-        String(Boolean(config.shortcutGuard.enabled))
-      );
-    },
-
-    getMenus() {
-      const opt = config.shortcutGuard;
-      return [
-        {
-          label: `${opt.enabled ? '✅' : '⬜'} 功能3：禁用 GitHub 误触快捷键（s / w）`,
-          onClick: () => {
-            opt.enabled = !opt.enabled;
-          },
-        },
-      ];
-    },
-
-    init() {
-      this.applyRootFlags();
-
-      const target = typeof window !== 'undefined' ? window : null;
-      if (target && typeof target.__gheShortcutCleanup === 'function') {
-        target.__gheShortcutCleanup();
-      }
-
-      const onKeydown = (e) => {
-        if (!e || e.isTrusted === false) return;
-        const opt = config.shortcutGuard;
-        if (!opt.enabled) return;
-        if (!e || e.ctrlKey || e.metaKey || e.altKey || e.isComposing || e.keyCode === 229) return;
-        if (this.isEditableTarget(e.target)) return;
-
-        const key = typeof e.key === 'string' ? e.key.toLowerCase() : '';
-        if (!key) return;
-
-        const blocked = Array.isArray(opt.blockedKeys) ? opt.blockedKeys : ['s', 'w'];
-        if (blocked.includes(key) && typeof e.stopPropagation === 'function') {
-          e.stopPropagation();
-        }
-      };
-
-      if (typeof document.addEventListener === 'function') {
-        document.addEventListener('keydown', onKeydown, true);
-        if (target) {
-          target.__gheShortcutCleanup = () => {
-            if (typeof document.removeEventListener === 'function') {
-              document.removeEventListener('keydown', onKeydown, true);
-            }
-          };
-        }
-      }
-    },
-  };
-
-  // ============================================================================
-  // 6. 功能4：Markdown 图片点击原地看大图（Lightbox 灯箱）
+  // 5. Markdown 图片点击原地看大图（Lightbox 灯箱）
   // ============================================================================
   const LIGHTBOX_IMAGE_EXT_RE = /\.(?:png|jpe?g|gif|webp|avif|bmp|svg|ico)$/i;
   const LIGHTBOX_REPO_IMAGE_RE = /^\/[^/]+\/[^/]+\/(?:blob|raw)\/.+\.(?:png|jpe?g|gif|webp|avif|bmp|svg|ico)$/i;
@@ -2605,7 +2516,7 @@
       const opt = config.imageLightbox;
       return [
         {
-          label: `${opt.enabled ? '✅' : '⬜'} 功能4：Markdown 图片点击看大图`,
+          label: `${opt.enabled ? '✅' : '⬜'} Markdown 图片点击看大图`,
           onClick: () => {
             opt.enabled = !opt.enabled;
             if (!opt.enabled) this.close();
@@ -3583,15 +3494,15 @@
   // ============================================================================
   // 7. 功能注册表与 SPA / 动态 DOM 调度器
   // ============================================================================
+  // 按三大类排序：视觉辨识 → 快捷直达 → 阅读与下载
   const FEATURES = [
     visibilityBadgeFeature,
-    releaseFilterFeature,
-    shortcutGuardFeature,
-    imageLightboxFeature,
     repoFreshnessFeature,
     starListBadgesFeature,
     quickReleasesFeature,
     deepWikiFeature,
+    releaseFilterFeature,
+    imageLightboxFeature,
   ];
 
   // 合并高频 DOM 变更，按帧批量增量扫描
