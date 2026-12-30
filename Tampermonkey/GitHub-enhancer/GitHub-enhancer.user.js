@@ -1284,7 +1284,9 @@
       if (!isSourceArchive) {
         for (const key of PLATFORM_ORDER) {
           const patterns = PLATFORM_META[key].patterns;
-          if (patterns.some((pat) => label.includes(pat))) {
+          // `win32`/`win-x64` are substrings of `darwin-arm64`/`darwin-x64`; ignore the macOS name when matching Windows.
+          const candidate = key === 'windows' ? label.replace(/darwin/g, ' ') : label;
+          if (patterns.some((pat) => candidate.includes(pat))) {
             matched.push(key);
           }
         }
